@@ -1,8 +1,50 @@
-# Frontend — Gestión Académica
+# Gestión Académica Front
 
-PWA React del sistema de asistencia, evaluación y reportes.
+PWA React/TypeScript para cursos, estudiantes, matrícula, asistencia, evaluaciones, calificaciones, reportes y gestión académica. Consume la API REST de Gestión Académica; no duplica su lógica de negocio.
 
-El código vive en este repositorio (`GestionAcademicaFront`). En el monolito de la API, `src/Web/` es la carpeta de referencia: el contrato HTTP está en el `README.md` de `GestionAcademica`.
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
+
+## Stack
+
+Según `package.json`:
+
+- React 19
+- TypeScript 6
+- Vite 8
+- Material UI 9 (`@mui/material`, `@mui/x-data-grid`)
+- TanStack Query 5
+- React Router 7
+- React Hook Form 7
+- Zod 3
+- vite-plugin-pwa 1
+
+Lint: `oxlint`. Alias `@/` → `src/`. No hay autenticación. No hay suite de tests automatizados; la validación local es `tsc -b` y `oxlint`.
+
+## Overview
+
+Cliente PWA del sistema de Gestión Académica. Lo usa el docente (y quien administre catálogos) para operar un curso ofertado: quién está inscrito, pasar lista, cargar notas y consultar reportes. También gestiona personas (estudiantes e inscripciones) y los catálogos de estructura y oferta académica.
+
+Habla con una API REST (`ASP.NET Core` + SQL Server). El contrato HTTP completo está en Swagger y en el `README.md` del repositorio de la API. Este front no recalcula nota final, porcentajes ni aprobado/reprobado.
+
+La PWA es responsable de:
+
+- presentación
+- navegación
+- interacción
+- estado de cliente
+- formularios
+- validación de entrada
+- experiencia responsive
+
+La API es responsable de:
+
+- reglas de negocio
+- persistencia
+- cálculos académicos
+- stored procedures
+- reportes
 
 ```text
 React PWA     http://localhost:5173
@@ -14,144 +56,116 @@ ASP.NET Core API     https://localhost:7040
 SQL Server           GestionAcademica
 ```
 
-No hay autenticación. No hay modo offline académico: la PWA cachea assets, no datos de negocio.
+No hay modo offline académico: la PWA cachea assets, no datos de negocio.
 
-## 1. Qué es
+## Features
 
-Cliente PWA de Gestión Académica.
+- Mis cursos y operación del curso ofertado
+- Gestión de estudiantes y matrícula
+- Asistencia (sesiones y pasar lista)
+- Evaluaciones y calificaciones
+- Reportes académicos
+- Estructura académica y oferta de cursos
+- Experiencia responsive escritorio / móvil
+- Instalación PWA (estáticos; sin datos de negocio offline)
 
-El docente consulta sus cursos, pasa lista, carga notas y ve reportes. También gestiona personas (estudiantes e inscripciones) y los catálogos de estructura y oferta académica.
+## Architecture
 
-La aplicación concentra presentación, navegación y estado de cliente. La lógica de negocio y los cálculos de reportes están en la API / SQL.
+No es Clean Architecture. No hay capas globales `Controllers` / `Services` / `Repositories`. El corte es por pantalla y dominio (`features/`), con un cliente HTTP compartido.
 
-## 2. Stack
+```mermaid
+flowchart TB
+  usuario[Usuario]
+  pwa[React PWA]
+  router[React Router]
+  feature[Feature]
+  query[TanStack Query]
+  client[API Client]
+  api[REST API]
 
-Versiones según `package.json`:
+  usuario --> pwa
+  pwa --> router
+  router --> feature
+  feature --> query
+  query --> client
+  client --> api
+```
 
-| Pieza | Paquete | Versión |
-|---|---|---|
-| UI | `react` / `react-dom` | 19.2.8 |
-| Lenguaje | `typescript` | ~6.0.2 |
-| Bundler | `vite` | ^8.2.2 |
-| Rutas | `react-router-dom` | ^7.18.2 |
-| Datos | `@tanstack/react-query` | ^5.90.5 |
-| Componentes | `@mui/material` | ^9.3.1 |
-| Tablas densas | `@mui/x-data-grid` | ^9.12.0 |
-| Formularios | `react-hook-form` + `zod` | ^7.86.0 / ^3.25.76 |
-| PWA | `vite-plugin-pwa` | ^1.3.0 |
-| Lint | `oxlint` | ^1.79.0 |
+| Capa | Rol |
+|---|---|
+| React PWA | Shell, theme, providers |
+| React Router | Rutas reales en `src/app/router/index.tsx` |
+| Feature | Página, componentes y llamadas de un dominio |
+| TanStack Query | Queries, mutations, cache e invalidación |
+| API Client | `GET` / `POST` / `PUT` y `ProblemDetails` |
+| REST API | Negocio, persistencia y reportes |
 
-Alias `@/` → `src/`.
+En desarrollo Vite reenvía `/api` a `https://localhost:7040` (`vite.config.ts`, `secure: false`). Si se define `VITE_API_URL`, el navegador llama directo a ese origen (hace falta CORS y el certificado de desarrollo).
 
-## 3. Estructura
+## Repository structure
 
 ```text
 GestionAcademicaFront/
 ├── public/
 ├── src/
-│   ├── app/                 ← router, theme, shell, navegación
+│   ├── app/                      ← router, theme, shell, providers
 │   ├── features/
-│   │   ├── cursos/          ← Mis cursos y layout del curso
-│   │   ├── asistencia/      ← sesiones y pasar lista
-│   │   ├── estudiantes/     ← gestión, matrícula, lista del curso
-│   │   ├── academico/       ← hub de catálogos
-│   │   ├── estructuraAcademica/
-│   │   ├── ofertaAcademica/
-│   │   ├── evaluaciones/
-│   │   └── reportes/
-│   └── shared/              ← cliente HTTP, query keys, Paginacion
+│   │   ├── cursos/               ← Mis cursos y layout del curso
+│   │   ├── asistencia/           ← sesiones y pasar lista
+│   │   ├── estudiantes/          ← gestión, matrícula, lista del curso
+│   │   ├── evaluaciones/         ← parciales, evaluaciones, notas
+│   │   ├── reportes/
+│   │   ├── academico/            ← hub de catálogos
+│   │   ├── estructuraAcademica/  ← áreas, carreras, planes, asignaturas
+│   │   └── ofertaAcademica/      ← períodos, grupos, aulas, docentes, cursos, horarios
+│   └── shared/                   ← cliente HTTP, query keys, paginación, UI común
 ├── .env.example
 ├── package.json
 └── vite.config.ts
 ```
 
-Cada feature típica: `api/` → `hooks/` → `pages/` + `components/`.
+| Carpeta | Rol |
+|---|---|
+| `src/app` | Arranque de la app: rutas, tema, layout, configuración |
+| `src/features` | Capacidades de negocio, una carpeta por dominio |
+| `src/shared` | Cliente HTTP, errores, `PagedResult`, componentes reutilizables |
+| `public/` | Iconos y assets estáticos de la PWA |
 
-`shared/api/client.ts` es el único cliente HTTP (`get` / `post` / `put`). No hay `delete` en el front.
+## Feature-based architecture
 
-## 4. Arquitectura
-
-```mermaid
-flowchart TB
-  usuario[Docente]
-  pwa[PWA React]
-  query[TanStack Query]
-  client[api client]
-  http[HTTP /api]
-  api[ASP.NET Core]
-  sql[(SQL Server)]
-
-  usuario --> pwa
-  pwa --> query
-  query --> client
-  client --> http
-  http --> api
-  api --> sql
-```
-
-En desarrollo Vite reenvía `/api` a `https://localhost:7040` (`vite.config.ts`, `secure: false`).
-
-Si se define `VITE_API_URL`, el navegador llama directo a ese origen (hace falta CORS y el certificado de desarrollo).
-
-```mermaid
-flowchart LR
-  pantalla[Pantalla]
-  hook[Query / Mutation]
-  client[api.get / post / put]
-  api[API]
-  cache[Query cache]
-  ui[UI]
-
-  pantalla --> hook
-  hook --> client
-  client --> api
-  api --> client
-  client --> cache
-  cache --> ui
-```
-
-## 5. Requisitos y arranque
-
-- Node.js (el repo no fija un engine)
-- API en ejecución: `dotnet run --project src/Api` en `GestionAcademica`
-- Base `GestionAcademica` con los scripts de `database/`
-
-```powershell
-npm install
-npm run dev
-```
-
-Abre `http://localhost:5173`. `/` redirige a `/cursos`.
-
-```powershell
-npm run build
-npm run preview
-```
-
-Validación:
-
-```powershell
-npx tsc -b
-npx oxlint
-```
-
-`npm run lint` ejecuta `oxlint`. `npm run build` ya corre `tsc -b`.
-
-URL de la API: `.env.example`. Vacío = proxy. No hay secretos en el front.
+El frontend está organizado por dominio, no por tipo técnico global.
 
 ```text
-# VITE_API_URL=https://localhost:7040
+features/
+    cursos/
+    estudiantes/
+    asistencia/
+    evaluaciones/
+    reportes/
+    academico/
+    estructuraAcademica/
+    ofertaAcademica/
 ```
 
-## 6. Pantallas y rutas
+Una feature típica agrupa lo que necesita:
+
+- `api/`
+- `hooks/`
+- `components/`
+- `pages/`
+- `types/`
+
+No todas tienen las cinco carpetas. `academico/` es el hub de catálogos (`pages/`, `layout/`, `components/`); reutiliza hooks de `estructuraAcademica` y `ofertaAcademica`. `cursos/` no tiene evaluaciones ni asistencia: esas viven en sus propias features y se montan bajo `/cursos/:cursoId`.
+
+## Navigation
 
 Navegación global:
 
 - Desktop `lg+`: sidebar 248 px
 - Tablet `md`: sidebar compacta 72 px
-- Móvil `< md`: bottom nav (Mis cursos | Estudiantes | Académico)
+- Móvil `< md`: bottom nav (Mis cursos · Estudiantes · Académico)
 
-Dentro de un curso, al pasar lista (`/cursos/:cursoId/clases/:claseId`) se ocultan las tabs del curso.
+Dentro de un curso, al pasar lista (`/cursos/:cursoId/clases/:claseId`) se ocultan las tabs del curso. `/` redirige a `/cursos`.
 
 ```mermaid
 flowchart TD
@@ -167,6 +181,8 @@ flowchart TD
   personas["/estudiantes"]
   ficha["/estudiantes/:estudianteId"]
   hub["/academico"]
+  estructura["Estructura"]
+  oferta["Oferta"]
 
   cursos --> curso
   curso --> clases
@@ -177,169 +193,145 @@ flowchart TD
   parcial --> notas
   curso --> reportes
   personas --> ficha
-  hub --> catalogos[Áreas Carreras Planes Asignaturas]
-  hub --> oferta[Períodos Grupos Aulas Docentes Cursos]
+  hub --> estructura
+  hub --> oferta
 ```
 
-| Pantalla | Ruta UI | Propósito | API principal |
-|---|---|---|---|
-| Mis cursos | `/cursos` | Cursos del docente | `GET /api/cursos-ofertados` |
-| Resumen del curso | `/cursos/:cursoId` | Acciones del curso | misma lista (cliente) |
-| Sesiones | `/cursos/:cursoId/clases` | Elegir o crear clase | `GET/POST .../clases` |
-| Pasar lista | `/cursos/:cursoId/clases/:claseId` | Asistencia de la sesión | `GET/PUT /api/clases/{id}/asistencias` |
-| Estudiantes del curso | `/cursos/:cursoId/estudiantes` | Consulta de inscritos | `GET .../inscripciones` |
-| Evaluaciones | `/cursos/:cursoId/evaluaciones` | Parciales del curso | `GET .../parciales` |
-| Evaluaciones del parcial | `.../evaluaciones/parcial/:parcialId` | CRUD de evaluaciones | `GET/POST /api/parciales/{id}/evaluaciones` |
-| Calificaciones | `.../evaluaciones/:evaluacionId/calificaciones` | Cargar notas | `GET/PUT /api/evaluaciones/{id}/calificaciones` |
-| Hub de reportes | `/cursos/:cursoId/reportes` | Elegir reporte | — |
-| Asistencia por estudiante | `.../reportes/asistencia-estudiante` | Reporte | `GET .../reportes/asistencia-estudiante` |
-| Asistencia por sesión | `.../reportes/asistencia-sesion` | Reporte | `GET .../reportes/asistencia-sesion` |
-| Asistencia semanal | `.../reportes/asistencia-semanal` | Reporte | `GET .../reportes/asistencia-semanal` |
-| Calificaciones (reporte) | `.../reportes/calificaciones` | Matriz | `GET .../reportes/calificaciones` |
-| Situación académica | `.../reportes/situacion-academica` | Resultado | `GET .../reportes/situacion-academica` |
-| Gestión de estudiantes | `/estudiantes` | Personas y matrícula | `GET /api/estudiantes?page=&pageSize=&q=` |
-| Ficha del estudiante | `/estudiantes/:estudianteId` | Datos + inscribir | `GET/PUT /api/estudiantes/{id}` |
-| Hub académico | `/academico` | Entrada a catálogos | conteos con listados ya existentes |
-| Áreas | `/academico/areas` | Catálogo | `/api/areas-conocimiento` |
-| Carreras | `/academico/carreras` | Catálogo | `/api/carreras` |
-| Planes | `/academico/planes-estudio` | Planes por carrera | `/api/carreras/{id}/planes-estudio` |
-| Asignaturas del plan | `/academico/planes-estudio/:planId/asignaturas` | Detalle de plan | `/api/planes-estudio/{id}/asignaturas` |
-| Asignaturas | `/academico/asignaturas` | Catálogo | `/api/asignaturas` |
-| Períodos | `/academico/periodos` | Catálogo | `/api/periodos-academicos` |
-| Grupos | `/academico/grupos` | Catálogo | `/api/grupos` |
-| Aulas | `/academico/aulas` | Catálogo | `/api/aulas` |
-| Docentes | `/academico/docentes` | Catálogo | `/api/docentes` |
-| Cursos ofertados | `/academico/cursos-ofertados` | Oferta (misma lista que Mis cursos) | `GET/POST/PUT /api/cursos-ofertados` |
-| Horarios | `/academico/cursos-ofertados/:cursoId/horarios` | Bloques del curso | `GET/POST .../horarios`, `PUT /api/horarios/{id}` |
+| Pantalla | Ruta |
+|---|---|
+| Mis cursos | `/cursos` |
+| Resumen del curso | `/cursos/:cursoId` |
+| Sesiones | `/cursos/:cursoId/clases` |
+| Pasar lista | `/cursos/:cursoId/clases/:claseId` |
+| Estudiantes del curso | `/cursos/:cursoId/estudiantes` |
+| Evaluaciones | `/cursos/:cursoId/evaluaciones` |
+| Evaluaciones del parcial | `/cursos/:cursoId/evaluaciones/parcial/:parcialId` |
+| Calificaciones | `/cursos/:cursoId/evaluaciones/:evaluacionId/calificaciones` |
+| Hub de reportes | `/cursos/:cursoId/reportes` |
+| Asistencia por estudiante | `/cursos/:cursoId/reportes/asistencia-estudiante` |
+| Asistencia por sesión | `/cursos/:cursoId/reportes/asistencia-sesion` |
+| Asistencia semanal | `/cursos/:cursoId/reportes/asistencia-semanal` |
+| Calificaciones (reporte) | `/cursos/:cursoId/reportes/calificaciones` |
+| Situación académica | `/cursos/:cursoId/reportes/situacion-academica` |
+| Gestión de estudiantes | `/estudiantes` |
+| Ficha del estudiante | `/estudiantes/:estudianteId` |
+| Hub académico | `/academico` |
+| Áreas | `/academico/areas` |
+| Carreras | `/academico/carreras` |
+| Planes | `/academico/planes-estudio` |
+| Asignaturas del plan | `/academico/planes-estudio/:planId/asignaturas` |
+| Asignaturas | `/academico/asignaturas` |
+| Períodos | `/academico/periodos` |
+| Grupos | `/academico/grupos` |
+| Aulas | `/academico/aulas` |
+| Docentes | `/academico/docentes` |
+| Cursos ofertados | `/academico/cursos-ofertados` |
+| Horarios | `/academico/cursos-ofertados/:cursoId/horarios` |
 
-`GET /api/catalogos` y `GET /api/academico` existen en la API y **no** se consumen en este front.
+## UI → API
 
-`GET /api/evaluaciones` (listado global) **no** se consume; el front entra por parcial del curso.
+Cada pantalla consume recursos de la API. Swagger sigue siendo la fuente del contrato completo.
 
-## 7. Integración con la API
-
-### Operación del docente
-
-```text
-Mis cursos
-    GET /api/cursos-ofertados
-
-Sesiones
-    GET  /api/cursos-ofertados/{id}/clases
-    POST /api/cursos-ofertados/{id}/clases
-    PUT  /api/clases/{id}
-
-Asistencia
-    GET /api/clases/{id}/asistencias
-    PUT /api/clases/{id}/asistencias     ← solo filas modificadas, nunca null
-
-Evaluaciones
-    GET  /api/cursos-ofertados/{id}/parciales
-    GET  /api/parciales/{id}/evaluaciones
-    POST /api/parciales/{id}/evaluaciones
-    GET  /api/evaluaciones/{id}
-    PUT  /api/evaluaciones/{id}
-    GET  /api/evaluaciones/{id}/calificaciones
-    PUT  /api/evaluaciones/{id}/calificaciones
-
-Reportes
-    GET /api/cursos-ofertados/{id}/reportes/asistencia-estudiante
-    GET /api/cursos-ofertados/{id}/reportes/asistencia-sesion
-    GET /api/cursos-ofertados/{id}/reportes/asistencia-semanal
-    GET /api/cursos-ofertados/{id}/reportes/calificaciones
-    GET /api/cursos-ofertados/{id}/reportes/situacion-academica
-```
+| Feature | Acción | API |
+|---|---|---|
+| Mis cursos | listar cursos | `GET /api/cursos-ofertados` |
+| Resumen del curso | resolver curso | misma lista (filtro en cliente) |
+| Sesiones | listar / crear | `GET/POST /api/cursos-ofertados/{id}/clases` |
+| Sesiones | editar tema | `PUT /api/clases/{id}` |
+| Asistencia | obtener sesión | `GET /api/clases/{id}/asistencias` |
+| Asistencia | guardar | `PUT /api/clases/{id}/asistencias` |
+| Estudiantes del curso | listar inscritos | `GET /api/cursos-ofertados/{id}/inscripciones` |
+| Evaluaciones | parciales del curso | `GET /api/cursos-ofertados/{id}/parciales` |
+| Evaluaciones | CRUD del parcial | `GET/POST /api/parciales/{id}/evaluaciones` |
+| Evaluaciones | detalle / editar | `GET/PUT /api/evaluaciones/{id}` |
+| Calificaciones | obtener / guardar | `GET/PUT /api/evaluaciones/{id}/calificaciones` |
+| Reportes | asistencia por estudiante | `GET .../reportes/asistencia-estudiante` |
+| Reportes | asistencia por sesión | `GET .../reportes/asistencia-sesion` |
+| Reportes | asistencia semanal | `GET .../reportes/asistencia-semanal` |
+| Reportes | matriz de calificaciones | `GET .../reportes/calificaciones` |
+| Reportes | situación académica | `GET .../reportes/situacion-academica` |
+| Estudiantes | listar | `GET /api/estudiantes?page=&pageSize=&q=` |
+| Estudiantes | crear | `POST /api/estudiantes` |
+| Estudiantes | ficha / editar | `GET/PUT /api/estudiantes/{id}` |
+| Matrícula | inscribir | `POST /api/cursos-ofertados/{id}/inscripciones` |
+| Matrícula | editar inscripción | `PUT /api/inscripciones/{id}` |
+| Académico | conteos del hub | listados ya existentes (no `GET /api/catalogos` ni `GET /api/academico`) |
+| Catálogos | estructura y oferta | `GET/POST` del recurso, `PUT` por `{id}` |
+| Cursos ofertados | alta / edición | `POST/PUT /api/cursos-ofertados` |
+| Horarios | bloques del curso | `GET/POST .../horarios`, `PUT /api/horarios/{id}` |
+| Shell | salud | `GET /api/salud` (cada 60 s) |
 
 Los reportes de asistencia aceptan `fechaDesde` y `fechaHasta` en query cuando el filtro de la UI los envía.
 
-### Personas
+`GET /api/catalogos` y `GET /api/academico` existen en la API y **no** se consumen aquí. `GET /api/evaluaciones` (listado global) **tampoco**: el front entra por el parcial del curso.
 
-```text
-Gestión de estudiantes
-    GET  /api/estudiantes?page=&pageSize=&q=
-    POST /api/estudiantes
-    GET  /api/estudiantes/{id}
-    PUT  /api/estudiantes/{id}
+Catálogos (`GET/POST` de colección, `PUT` de ítem): `/api/areas-conocimiento`, `/api/carreras`, `/api/carreras/{id}/planes-estudio`, `/api/planes-estudio/{id}`, `/api/planes-estudio/{id}/asignaturas`, `/api/planes-estudio-detalle/{id}`, `/api/asignaturas`, `/api/periodos-academicos`, `/api/grupos`, `/api/aulas`, `/api/docentes`.
 
-Matrícula (ficha del estudiante)
-    GET  /api/cursos-ofertados/{id}/inscripciones
-    POST /api/cursos-ofertados/{id}/inscripciones
-    PUT  /api/inscripciones/{id}
+## API client
+
+Cliente HTTP único: `src/shared/api/client.ts`.
+
+- `api.get` / `api.post` / `api.put`
+- JSON de ida y vuelta; `204` se trata como vacío
+- respuesta no OK → `ErrorApi` (`src/shared/api/errors.ts`)
+- **no hay `delete`**
+
+El origen es `VITE_API_URL` o cadena vacía (mismo origen + proxy de Vite). El front espera `application/problem+json`, no `{ mensaje }`.
+
+```json
+{
+  "type": "https://httpstatuses.com/400",
+  "title": "Regla de negocio",
+  "status": 400,
+  "detail": "La suma de puntajes (65.00) supera el máximo del parcial (50.00)."
+}
 ```
 
-### Catálogos
+`ErrorApi.detail` lee `ProblemDetails.detail` (o un texto genérico si viene vacío). La validación 400 puede traer `errors` (campo → mensajes). Un `TypeError` de `fetch` se muestra como «No se pudo conectar con la API». La UI usa `mensajeError(error)` (`ErrorCarga`, alerts de guardado). El shell avisa con `GET /api/salud` si SQL/API no responden.
 
-```text
-GET/POST /api/areas-conocimiento
-PUT      /api/areas-conocimiento/{id}
+## Data fetching
 
-GET/POST /api/carreras
-PUT      /api/carreras/{id}
+TanStack Query (`src/app/providers/AppProviders.tsx`) controla queries, mutations, cache, invalidación y refetch. No hay Redux ni Zustand.
 
-GET/POST /api/carreras/{id}/planes-estudio
-GET/PUT  /api/planes-estudio/{id}
-GET/POST /api/planes-estudio/{id}/asignaturas
-PUT      /api/planes-estudio-detalle/{id}
+```mermaid
+flowchart LR
+  ui[UI]
+  hook[Query / Mutation]
+  client[API Client]
+  api[API]
+  cache[Query cache]
 
-GET/POST /api/asignaturas
-PUT      /api/asignaturas/{id}
-
-GET/POST /api/periodos-academicos
-PUT      /api/periodos-academicos/{id}
-
-GET/POST /api/grupos
-PUT      /api/grupos/{id}
-
-GET/POST /api/aulas
-PUT      /api/aulas/{id}
-
-GET/POST /api/docentes
-PUT      /api/docentes/{id}
-
-GET/POST /api/cursos-ofertados
-GET/PUT  /api/cursos-ofertados/{id}
-GET/POST /api/cursos-ofertados/{id}/horarios
-PUT      /api/horarios/{id}
+  ui --> hook
+  hook --> client
+  client --> api
+  api --> cache
+  cache --> ui
 ```
 
-Salud (banner del shell): `GET /api/salud` cada 60 s.
+Defaults:
 
-## 8. Convenciones
+- queries: `retry: 1`, `staleTime: 30_000`, `refetchOnWindowFocus: false`
+- mutations: `retry: 0`
 
-### Theme
+Las claves están en `src/shared/api/queryKeys.ts` e incluyen lo que cambia el resultado:
 
-Identidad en `src/app/theme.ts`. No hardcodear hex en features.
+```text
+['estudiantes', 'lista', { page, pageSize, q }]
+['clases', claseId, 'asistencias']
+['cursos', cursoId, 'reportes', 'asistencia', 'estudiante', fechaDesde, fechaHasta]
+```
 
-Usar `theme.palette.primary` / `secondary` / `background` / `text` y semánticos `success` / `error` / `warning` / `info`.
+Patrones al guardar:
 
-### Responsive
-
-| Viewport | Navegación | Listados administrativos | Asistencia (sesión) |
-|---|---|---|---|
-| `< sm` | bottom nav | cards / filas compactas | cards + botones grandes |
-| `sm+` | — | tabla cuando aplica | tabla + búsqueda + filtro + paginación local |
-| `md+` | sidebar | — | — |
-
-Breakpoint de lista vs tabla: `theme.breakpoints.down('sm')`, igual que reportes y calificaciones.
-
-### Componentes compartidos
-
-| Componente | Uso |
+| Acción | Cache |
 |---|---|
-| `Shell` | layout, salud, padding de bottom nav |
-| `BarraLateral` / `NavegacionInferior` | navegación global |
-| `Migas` | breadcrumbs |
-| `Paginacion` | rango, páginas, tamaño 10/25/50/100 |
-| `EstadoCarga` / `ErrorCarga` | carga y `ProblemDetails.detail` |
-| `ResourceCard` | recursos que se abren (cursos, hub, reportes, parciales) |
-| `ListaCompacta` / `FilaCompacta` / `TablaCompacta` | catálogos y tablas densas |
-| `DetailCard` | resumen de un recurso |
+| PUT asistencia | `setQueryData` de la sesión + invalidar clases y reportes de asistencia del curso |
+| PUT calificaciones | `setQueryData` + invalidar reportes de notas y situación |
+| POST/PUT estudiante | `setQueryData` del detalle + invalidar lista |
+| POST inscripción | `setQueryData` de inscripciones del curso + invalidar cursos |
+| CRUD catálogos | `invalidateQueries` de esa clave |
 
-### Formularios
-
-Dialogs de catálogos, estudiante y evaluación usan React Hook Form + Zod. No es un formulario global de la app.
-
-## 9. Paginación
+## Pagination
 
 ### Server-side
 
@@ -369,11 +361,9 @@ Contrato (`PagedResult<T>` en `src/shared/api/paged.ts`):
 | `totalItems` | Total **después** de `q` |
 | `totalPages` | `ceil(totalItems / pageSize)` |
 
-La URL conserva el estado: `/estudiantes?page=&pageSize=&q=`.
+La URL conserva el estado: `/estudiantes?page=&pageSize=&q=`. `useEstudiantesLista` usa `keepPreviousData`. Debounce de búsqueda: 350 ms. Componente: `src/shared/components/Paginacion.tsx`.
 
-`useEstudiantesLista` usa `keepPreviousData`. Debounce de búsqueda: 350 ms.
-
-Componente: `src/shared/components/Paginacion.tsx`.
+`q` filtra por nombre o carnet **en la API**. El front no aplica ese filtro en cliente.
 
 ### Client-side
 
@@ -385,91 +375,88 @@ Datos ya cargados; **no** hay `page`/`pageSize` en la API.
 | Reportes y calificaciones (DataGrid) | Filas del JSON ya recibido |
 | Catálogos / cursos ofertados | Filtro local, sin paginar |
 
-## 10. Búsqueda
+Búsqueda local (asistencia desktop, catálogos, cursos ofertados): `coincideBusqueda` (`src/features/estudiantes/utils/normalizarTexto.ts`) ignora mayúsculas y acentos (NFD). No dispara HTTP.
 
-| Dónde | Tipo | Criterio |
-|---|---|---|
-| Gestión de estudiantes | Server-side `q` | Nombre o carnet (la API filtra) |
-| Asistencia desktop | Local | Nombre o carnet (`coincideBusqueda`) |
-| Cursos ofertados y catálogos | Local | Campos de la fila |
+## Forms
 
-`coincideBusqueda` (`src/features/estudiantes/utils/normalizarTexto.ts`) ignora mayúsculas y acentos (NFD). No dispara HTTP.
+No hay un formulario global. Los dialogs de catálogos, estudiante, sesión, horario y evaluación usan React Hook Form + Zod (`zodResolver`). La matrícula (`InscribirEnCursoDialog`) y la carga de asistencia/calificaciones son estado local + mutation, no un esquema Zod de pantalla.
 
-## 11. TanStack Query
+La validación de entrada es del cliente; las reglas de negocio (tope del parcial, horario del día, inscripción duplicada, etc.) las responde la API en `detail`.
 
-Defaults (`src/app/providers/AppProviders.tsx`):
+## Responsive
 
-- queries: `retry: 1`, `staleTime: 30_000`, `refetchOnWindowFocus: false`
-- mutations: `retry: 0`
+Identidad visual en `src/app/theme.ts`. Las features deben usar `theme.palette` (primary / secondary / background / text y semánticos success / error / warning / info), no hex sueltos.
 
-Las claves están en `src/shared/api/queryKeys.ts`. Incluyen lo que cambia el resultado, por ejemplo:
+| Viewport | Navegación | Listados administrativos | Asistencia (sesión) |
+|---|---|---|---|
+| `< sm` | bottom nav | cards / filas compactas | cards + botones grandes |
+| `sm+` | — | tabla cuando aplica | tabla + búsqueda + filtro + paginación local |
+| `md+` | sidebar | — | — |
+
+Cursos ofertados usa `md` para compactar el listado. Reportes y calificaciones: DataGrid en escritorio, filas/cards bajo `sm`. Componentes compartidos: `ResourceCard`, `ListaCompacta` / `FilaCompacta` / `TablaCompacta`, `DetailCard`, `Paginacion`, `EstadoCarga` / `ErrorCarga`.
+
+## PWA
+
+`vite-plugin-pwa` en `vite.config.ts`. Manifest: nombre «Gestión Académica», `display: standalone`, `start_url: /`. Workbox cachea `js/css/html` e iconos; `navigateFallbackDenylist` excluye `/api/`. En desarrollo el plugin está desactivado (`devOptions.enabled: false`). `registerSW({ immediate: true })` en `src/main.tsx`.
+
+Eso no sustituye a la API: listados, asistencia y notas no se sirven offline.
+
+## Requirements
+
+- Node.js (el repo no fija `engines`)
+- API en ejecución: `dotnet run --project src/Api` en el repositorio `GestionAcademica`
+- Base `GestionAcademica` creada con los scripts de `database/` (la API no migra)
+
+## Configuration
+
+`.env.example`:
 
 ```text
-['estudiantes', 'lista', { page, pageSize, q }]
-['clases', claseId, 'asistencias']
-['cursos', cursoId, 'reportes', 'asistencia', 'estudiante', fechaDesde, fechaHasta]
+# VITE_API_URL=https://localhost:7040
 ```
 
-```mermaid
-flowchart TD
-  mut[Mutation]
-  api[API]
-  cache[setQueryData y/o invalidateQueries]
-  ui[UI]
+Vacío = proxy de Vite. No hay secretos en el front. CORS de la API en Development: orígenes `http://localhost:5173` y `https://localhost:5173`.
 
-  mut --> api
-  api --> cache
-  cache --> ui
+## Run locally
+
+```powershell
+npm install
+npm run dev
 ```
 
-Patrones reales al guardar:
+Abre `http://localhost:5173`. `/` redirige a `/cursos`.
 
-| Acción | Cache |
-|---|---|
-| PUT asistencia | `setQueryData` de la sesión + invalidar clases y reportes de asistencia del curso |
-| PUT calificaciones | `setQueryData` + invalidar reportes de notas y situación |
-| POST/PUT estudiante | `setQueryData` del detalle + invalidar lista |
-| POST inscripción | `setQueryData` de inscripciones del curso + invalidar cursos |
-| CRUD catálogos | `invalidateQueries` de esa clave |
-
-## 12. Manejo de errores
-
-La API responde `application/problem+json`. El front **no** espera `{ mensaje }`.
-
-```json
-{
-  "type": "https://httpstatuses.com/400",
-  "title": "Regla de negocio",
-  "status": 400,
-  "detail": "La suma de puntajes (65.00) supera el máximo del parcial (50.00)."
-}
+```powershell
+npm run build
+npm run preview
 ```
 
-`src/shared/api/errors.ts`:
+Validación:
 
-- `ErrorApi.detail` ← `ProblemDetails.detail` (o un texto genérico si viene vacío)
-- validación 400 puede traer `errors` (campo → mensajes)
-- `TypeError` de `fetch` → «No se pudo conectar con la API»
+```powershell
+npx tsc -b
+npx oxlint
+```
 
-La UI muestra `mensajeError(error)` (`ErrorCarga`, alerts de guardado). El shell usa `GET /api/salud` para avisar si SQL/API no responden.
+`npm run lint` ejecuta `oxlint`. `npm run build` ya corre `tsc -b`.
 
-## 13. Reglas que afectan a la UI
+## Domain rules (UI)
 
-Alineadas con el README de la API. No se recalculan porcentajes ni resultados en el cliente.
+Alineadas con el README de la API. El cliente no recalcula porcentajes ni el resultado académico.
 
 - Crear un estudiante no lo matricula. Inscribir es `POST .../inscripciones` desde la ficha.
 - La lista `/cursos/:cursoId/estudiantes` es de consulta. La matrícula se gestiona en `/estudiantes`.
-- Asistencia: `null` = sin registro. Ausente ≠ sin registro. El PUT no envía filas sin cambio ni convierte `null` en un estado.
+- Asistencia: `null` = sin registro. Ausente ≠ sin registro. El PUT envía solo filas modificadas y nunca convierte `null` en un estado.
 - «Marcar a todos presentes» aplica a **toda** la sesión, no a la página visible en desktop.
 - Calificaciones: `null` = sin evaluar. `0` es un cero válido.
-- Reportes: la UI pinta lo que devuelve el stored procedure. No hay recálculo local.
-- Sin `DELETE` en el cliente. `Horario` y detalle de plan no tienen chip Activo en la UI.
+- Reportes: la UI pinta lo que devuelve el stored procedure.
+- Sin `DELETE` en el cliente. Donde existe `Activo`, se desactiva. `Horario` y detalle de plan no tienen chip Activo en la UI.
 
-## 14. Estado de implementación
+## Status
 
 | Área | Estado | Observación |
 |---|---|---|
-| Mis cursos | Cerrado | Cards compactas; lista = `GET /api/cursos-ofertados` |
+| Mis cursos | Cerrado | Cards; lista = `GET /api/cursos-ofertados` |
 | Resumen / tabs del curso | Cerrado | Tabs se ocultan al pasar lista |
 | Asistencia | Cerrado | Móvil: cards. Desktop: tabla, filtro y paginación **local** |
 | Estudiantes (gestión) | Cerrado | Paginación y `q` **server-side** |
@@ -483,11 +470,16 @@ Alineadas con el README de la API. No se recalculan porcentajes ni resultados en
 
 ## Relación con el backend
 
-```text
-GestionAcademica/README.md     ← qué ofrece la API y sus reglas
-        ↕
-GestionAcademicaFront/README.md  ← este archivo
-GestionAcademica/src/Web/README.md
-```
+[**GestionAcademica**](https://github.com/ijtrujillo99/GestionAcademica)  
+REST API — ASP.NET Core · Entity Framework Core · SQL Server
 
-Misma semántica: `ProblemDetails.detail`, `PagedResult`, `null` vs `0`, Ausente ≠ sin registro.
+↕️
+
+[**GestionAcademicaFront**](https://github.com/ijtrujillo99/GestionAcademicaFront)  
+PWA — React · TypeScript · Vite · MUI
+
+El frontend consume la API REST del repositorio de backend.  
+Las reglas de negocio, cálculos académicos y persistencia pertenecen al backend.
+
+```
+Misma semántica: `ProblemDetails.detail`, `PagedResult`, `null` vs `0`, Ausente ≠ sin registro. El código de la PWA vive solo en este repositorio.
