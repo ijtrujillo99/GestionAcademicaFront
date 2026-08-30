@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react'
+import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Chip from '@mui/material/Chip'
+import InputAdornment from '@mui/material/InputAdornment'
 import Snackbar from '@mui/material/Snackbar'
+import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { useTheme } from '@mui/material/styles'
@@ -26,7 +29,10 @@ import {
 import { formatearPuntaje, parsearNota, textoNota } from '@/features/evaluaciones/utils/notas'
 import { etiquetaTipo } from '@/features/evaluaciones/utils/tipos'
 import { colorEstadoInscripcion } from '@/features/estudiantes/utils/colorEstado'
+import { coincideBusqueda } from '@/features/estudiantes/utils/normalizarTexto'
+import { PAGINA_INICIAL, TAMANOS_PAGINA, TAMANO_PAGINA_INICIAL } from '@/shared/api/paged'
 import { ErrorCarga, EstadoCarga } from '@/shared/components/EstadoCarga'
+import { Paginacion } from '@/shared/components/Paginacion'
 import { ListaCompacta } from '@/shared/components/presentacion/ListaCompacta'
 
 type Borrador = Record<number, BorradorCalificacion>
@@ -112,16 +118,38 @@ function CalificacionesForm({
   idTipoEvaluacion: number
 }) {
   const theme = useTheme()
-  const esMovil = useMediaQuery(theme.breakpoints.down('sm'))
+  const esMovil = useMediaQuery(theme.breakpoints.down('sm'), { noSsr: true })
   const guardar = useGuardarCalificaciones(data.idEvaluacion, cursoId)
   const [borrador, setBorrador] = useState(() => mapaInicial(data.filas))
   const [avisoExito, setAvisoExito] = useState<string | null>(null)
   const [aviso, setAviso] = useState<AvisoGuardado | null>(null)
   const [erroresNota, setErroresNota] = useState<Record<number, string>>({})
+  const [consulta, setConsulta] = useState('')
+  const [page, setPage] = useState(PAGINA_INICIAL)
+  const [pageSize, setPageSize] = useState(TAMANO_PAGINA_INICIAL)
   useEtiquetaMiga('evaluacion', data.nombre ?? undefined)
 
   const filas = data.filas
   const maximo = data.puntajeMaximo
+
+  const filtrados = useMemo(
+    () =>
+      filas.filter(
+        (fila) =>
+          coincideBusqueda(fila.nombre ?? '', consulta) ||
+          coincideBusqueda(fila.carnet ?? '', consulta),
+      ),
+    [consulta, filas],
+  )
+  const totalItems = filtrados.length
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize) || 1)
+  const paginaSegura = Math.min(page, totalPages)
+  const visibles = filtrados.slice((paginaSegura - 1) * pageSize, paginaSegura * pageSize)
+
+  function cambiarConsulta(valor: string) {
+    setConsulta(valor)
+    setPage(PAGINA_INICIAL)
+  }
 
   const sucias = useMemo(
     () => filas.filter((fila) => filaSucia(fila, borrador[fila.idInscripcion])),
@@ -253,30 +281,80 @@ function CalificacionesForm({
 
       {filas.length === 0 ? (
         <Typography color="text.secondary">No hay inscripciones para calificar.</Typography>
-      ) : esMovil ? (
-        <ListaCompacta>
-          {filas.map((fila) => (
-            <CalificacionFilaCard
-              key={fila.idInscripcion}
-              fila={fila}
-              borrador={borrador[fila.idInscripcion] ?? { puntaje: '', observacion: '' }}
-              errorNota={erroresNota[fila.idInscripcion]}
-              onChange={(siguiente) => actualizar(fila.idInscripcion, siguiente)}
-            />
-          ))}
-        </ListaCompacta>
       ) : (
-        <DataGrid
-          rows={filas}
-          columns={columnas}
-          getRowId={(fila) => fila.idInscripcion}
-          autoHeight
-          disableRowSelectionOnClick
-          hideFooterSelectedRowCount
-          pageSizeOptions={[25, 50, 100]}
-          initialState={{ pagination: { paginationModel: { pageSize: 50 } } }}
-          rowHeight={64}
-        />
+        <Stack spacing={2}>
+          <TextField
+            label="Buscar por nombre o carnet"
+            value={consulta}
+            onChange={(evento) => cambiarConsulta(evento.target.value)}
+            fullWidth
+            slotProps={{
+              input: {
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchOutlinedIcon fontSize="small" color="action" />
+                  </InputAdornment>
+                ),
+              },
+            }}
+          />
+
+          <Typography variant="caption" color="text.secondary">
+            {consulta.trim()
+              ? `${totalItems} ${totalItems === 1 ? 'resultado' : 'resultados'}`
+              : `${filas.length} ${filas.length === 1 ? 'estudiante' : 'estudiantes'}`}
+          </Typography>
+
+          {totalItems === 0 ? (
+            <Typography color="text.secondary">
+              {`No encontramos estudiantes para "${consulta.trim()}".`}
+            </Typography>
+          ) : (
+            <Stack spacing={{ xs: 3.5, sm: 2 }}>
+              {esMovil ? (
+                <ListaCompacta>
+                  {visibles.map((fila) => (
+                    <CalificacionFilaCard
+                      key={fila.idInscripcion}
+                      fila={fila}
+                      borrador={borrador[fila.idInscripcion] ?? { puntaje: '', observacion: '' }}
+                      errorNota={erroresNota[fila.idInscripcion]}
+                      onChange={(siguiente) => actualizar(fila.idInscripcion, siguiente)}
+                    />
+                  ))}
+                </ListaCompacta>
+              ) : (
+                <DataGrid
+                  rows={filtrados}
+                  columns={columnas}
+                  getRowId={(fila) => fila.idInscripcion}
+                  autoHeight
+                  disableRowSelectionOnClick
+                  hideFooter
+                  pageSizeOptions={[...TAMANOS_PAGINA]}
+                  paginationModel={{ page: paginaSegura - 1, pageSize }}
+                  onPaginationModelChange={(modelo) => {
+                    setPage(modelo.page + 1)
+                    setPageSize(modelo.pageSize)
+                  }}
+                  rowHeight={64}
+                />
+              )}
+
+              <Paginacion
+                page={paginaSegura}
+                pageSize={pageSize}
+                totalItems={totalItems}
+                totalPages={totalPages}
+                onPageChange={setPage}
+                onPageSizeChange={(siguiente) => {
+                  setPageSize(siguiente)
+                  setPage(PAGINA_INICIAL)
+                }}
+              />
+            </Stack>
+          )}
+        </Stack>
       )}
 
       <Box

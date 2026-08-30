@@ -1,7 +1,6 @@
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Link from '@mui/material/Link'
-import useMediaQuery from '@mui/material/useMediaQuery'
 import { useTheme } from '@mui/material/styles'
 import { Outlet } from 'react-router-dom'
 import { BarraLateral } from '@/app/layout/BarraLateral'
@@ -9,13 +8,15 @@ import { Migas } from '@/app/layout/migas'
 import { ProveedorMigas } from '@/app/layout/migasContexto'
 import { ANCHO_BARRA, ANCHO_BARRA_COMPACTA, ALTO_NAV_INFERIOR } from '@/app/layout/navegacion'
 import { NavegacionInferior } from '@/app/layout/NavegacionInferior'
+import { useBarraLateralCompacta } from '@/app/layout/useBarraLateralCompacta'
 import { mensajeError } from '@/shared/api/errors'
 import { useSalud } from '@/shared/hooks/useSalud'
 
 export function Shell() {
   const salud = useSalud()
   const theme = useTheme()
-  const compacta = useMediaQuery(theme.breakpoints.between('md', 'lg'), { noSsr: true })
+  const { compacta, alternar } = useBarraLateralCompacta()
+  const anchoNav = compacta ? ANCHO_BARRA_COMPACTA : ANCHO_BARRA
 
   return (
     <ProveedorMigas>
@@ -25,8 +26,7 @@ export function Shell() {
           display: 'flex',
           '--ancho-nav': {
             xs: '0px',
-            md: `${ANCHO_BARRA_COMPACTA}px`,
-            lg: `${ANCHO_BARRA}px`,
+            md: `${anchoNav}px`,
           },
           '--alto-nav-inf': {
             xs: `calc(${ALTO_NAV_INFERIOR}px + env(safe-area-inset-bottom))`,
@@ -34,7 +34,7 @@ export function Shell() {
           },
         }}
       >
-        <BarraLateral compacta={compacta} />
+        <BarraLateral compacta={compacta} onAlternar={alternar} />
 
         <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
           <Link

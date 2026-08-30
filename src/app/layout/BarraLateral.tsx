@@ -1,6 +1,8 @@
 import AccountBalanceOutlinedIcon from '@mui/icons-material/AccountBalanceOutlined'
 import AccountTreeOutlinedIcon from '@mui/icons-material/AccountTreeOutlined'
 import CalendarMonthOutlinedIcon from '@mui/icons-material/CalendarMonthOutlined'
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
+import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import ExpandLessIcon from '@mui/icons-material/ExpandLess'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined'
@@ -125,7 +127,13 @@ function EncabezadoGrupo({ etiqueta, to }: { etiqueta: string; to?: string }) {
   )
 }
 
-export function BarraLateral({ compacta }: { compacta: boolean }) {
+export function BarraLateral({
+  compacta,
+  onAlternar,
+}: {
+  compacta: boolean
+  onAlternar: () => void
+}) {
   const { pathname } = useLocation()
   const enEstructura = esRutaEstructura(pathname)
   const enOferta = esRutaOferta(pathname)
@@ -165,6 +173,7 @@ export function BarraLateral({ compacta }: { compacta: boolean }) {
         top: 0,
         height: '100svh',
         overflowY: 'auto',
+        transition: (tema) => tema.transitions.create('width', { duration: 200 }),
       }}
     >
       <Box
@@ -280,6 +289,55 @@ export function BarraLateral({ compacta }: { compacta: boolean }) {
           </Collapse>
         </List>
       )}
+
+      <Box sx={{ flex: 1 }} />
+      <Divider sx={{ borderColor: 'primary.light', opacity: 0.35 }} />
+      <BotonColapsar compacta={compacta} onAlternar={onAlternar} />
     </Box>
+  )
+}
+
+function BotonColapsar({ compacta, onAlternar }: { compacta: boolean; onAlternar: () => void }) {
+  const etiqueta = compacta ? 'Expandir menú' : 'Contraer menú'
+  const boton = (
+    <ListItemButton
+      onClick={onAlternar}
+      aria-expanded={!compacta}
+      aria-label={etiqueta}
+      sx={{
+        minHeight: 44,
+        justifyContent: compacta ? 'center' : 'flex-start',
+        px: compacta ? 1 : 2,
+        color: 'inherit',
+      }}
+    >
+      <ListItemIcon
+        sx={{
+          minWidth: compacta ? 0 : 36,
+          color: 'primary.light',
+          justifyContent: 'center',
+        }}
+      >
+        {compacta ? <ChevronRightIcon /> : <ChevronLeftIcon />}
+      </ListItemIcon>
+      {compacta ? null : (
+        <ListItemText
+          primary={etiqueta}
+          slotProps={{
+            primary: { variant: 'body2', sx: { fontWeight: 600 } },
+          }}
+        />
+      )}
+    </ListItemButton>
+  )
+
+  if (!compacta) {
+    return boton
+  }
+
+  return (
+    <Tooltip title={etiqueta} placement="right">
+      {boton}
+    </Tooltip>
   )
 }
