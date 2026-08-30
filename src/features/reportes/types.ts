@@ -60,6 +60,9 @@ export type ReporteAsistenciaSemanal = {
 export type ReporteCalificacionesFila = {
   Carnet: string
   'Nombre Completo': string
+  EstadoInscripcion: string
+  IdEstudiante: number
+  IdInscripcion: number
   AcumuladoTotal: number
   [key: string]: string | number
 }

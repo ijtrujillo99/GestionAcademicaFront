@@ -161,9 +161,11 @@ No todas tienen las cinco carpetas. `academico/` es el hub de catálogos (`pages
 
 Navegación global:
 
-- Desktop `lg+`: sidebar 248 px
-- Tablet `md`: sidebar compacta 72 px
+- Desktop `lg+`: sidebar 248 px (se puede contraer a 72 px)
+- Tablet `md`: sidebar compacta 72 px (se puede expandir)
 - Móvil `< md`: bottom nav (Mis cursos · Estudiantes · Académico)
+- El usuario alterna con **Contraer menú** / **Expandir menú**. La preferencia vive en `localStorage` (`ga.barra-lateral-compacta`). Si no hay valor, se sigue el breakpoint.
+- Hook: `src/app/layout/useBarraLateralCompacta.ts`. `--ancho-nav` se actualiza para las barras fijas de guardar.
 
 Dentro de un curso, al pasar lista (`/cursos/:cursoId/clases/:claseId`) se ocultan las tabs del curso. `/` redirige a `/cursos`.
 
@@ -262,6 +264,8 @@ Cada pantalla consume recursos de la API. Swagger sigue siendo la fuente del con
 | Shell | salud | `GET /api/salud` (cada 60 s) |
 
 Los reportes de asistencia aceptan `fechaDesde` y `fechaHasta` en query cuando el filtro de la UI los envía.
+
+`GET .../reportes/calificaciones` es una matriz plana. Campos fijos: `Carnet`, `Nombre Completo`, `EstadoInscripcion` (`Activa` | `Pendiente` | `Retirada`), `IdEstudiante`, `IdInscripcion`, `AcumuladoTotal`. El resto de claves son evaluaciones. El front no pinta estado ni ids (`clavesEvaluacion` en `src/features/reportes/utils/presentacion.ts`). La regla de ceros en retirados sin notas reales la aplica la API (SP `15_sp_ReporteCalificaciones.sql` en el repo backend).
 
 `GET /api/catalogos` y `GET /api/academico` existen en la API y **no** se consumen aquí. `GET /api/evaluaciones` (listado global) **tampoco**: el front entra por el parcial del curso.
 
@@ -372,10 +376,14 @@ Datos ya cargados; **no** hay `page`/`pageSize` en la API.
 | Pantalla | Qué pagina |
 |---|---|
 | Asistencia (desktop) | Filas de la sesión (tras búsqueda/filtro locales) |
-| Reportes y calificaciones (DataGrid) | Filas del JSON ya recibido |
+| Calificaciones (cargar notas) | Filas de la evaluación; `Paginacion` + búsqueda por nombre/carnet |
+| Reporte de calificaciones | Filas visibles de la matriz; `Paginacion` + búsqueda |
+| Otros reportes (DataGrid) | Filas del JSON ya recibido |
 | Catálogos / cursos ofertados | Filtro local, sin paginar |
 
-Búsqueda local (asistencia desktop, catálogos, cursos ofertados): `coincideBusqueda` (`src/features/estudiantes/utils/normalizarTexto.ts`) ignora mayúsculas y acentos (NFD). No dispara HTTP.
+Búsqueda local (asistencia desktop, carga de notas, reporte de calificaciones, catálogos, cursos ofertados): `coincideBusqueda` (`src/features/estudiantes/utils/normalizarTexto.ts`) ignora mayúsculas y acentos (NFD). No dispara HTTP.
+
+En carga de notas y reporte de calificaciones el componente es el mismo `Paginacion` que en Gestión de estudiantes. El estado (`page`, `pageSize`, `q`) **no** va en la URL: los datos ya están en memoria.
 
 ## Forms
 
@@ -393,7 +401,7 @@ Identidad visual en `src/app/theme.ts`. Las features deben usar `theme.palette` 
 | `sm+` | — | tabla cuando aplica | tabla + búsqueda + filtro + paginación local |
 | `md+` | sidebar | — | — |
 
-Cursos ofertados usa `md` para compactar el listado. Reportes y calificaciones: DataGrid en escritorio, filas/cards bajo `sm`. Componentes compartidos: `ResourceCard`, `ListaCompacta` / `FilaCompacta` / `TablaCompacta`, `DetailCard`, `Paginacion`, `EstadoCarga` / `ErrorCarga`.
+Cursos ofertados usa `md` para compactar el listado. Carga de notas y reporte de calificaciones: DataGrid + `Paginacion` en escritorio, cards/filas compactas bajo `sm` (también con búsqueda y paginación). El resto de reportes: DataGrid en escritorio, filas compactas bajo `sm`. Componentes compartidos: `ResourceCard`, `ListaCompacta` / `FilaCompacta` / `TablaCompacta`, `DetailCard`, `Paginacion`, `EstadoCarga` / `ErrorCarga`.
 
 ## PWA
 
@@ -448,8 +456,9 @@ Alineadas con el README de la API. El cliente no recalcula porcentajes ni el res
 - La lista `/cursos/:cursoId/estudiantes` es de consulta. La matrícula se gestiona en `/estudiantes`.
 - Asistencia: `null` = sin registro. Ausente ≠ sin registro. El PUT envía solo filas modificadas y nunca convierte `null` en un estado.
 - «Marcar a todos presentes» aplica a **toda** la sesión, no a la página visible en desktop.
-- Calificaciones: `null` = sin evaluar. `0` es un cero válido.
-- Reportes: la UI pinta lo que devuelve el stored procedure.
+- Calificaciones: `null` = sin evaluar. `0` es un cero válido. Búsqueda y paginación son locales; el guardado envía **todas** las filas sucias, no solo la página visible.
+- Reportes: la UI pinta lo que devuelve el stored procedure. No recalcula acumulados.
+- Reporte de calificaciones: la grilla oculta `EstadoInscripcion === Retirada` sin notas reales (`0` / `sin evaluar` / vacío). Un retirado con nota real (por ejemplo un 7) **sí** se muestra. `EstadoInscripcion`, `IdEstudiante` e `IdInscripcion` no se ven en la tabla ni en el Excel. **Exportar a Excel** usa el JSON completo (todos los inscritos, sin recorte por página ni búsqueda). Los ceros de un retirado sin notas los pone la API.
 - Sin `DELETE` en el cliente. Donde existe `Activo`, se desactiva. `Horario` y detalle de plan no tienen chip Activo en la UI.
 
 ## Status
@@ -461,8 +470,8 @@ Alineadas con el README de la API. El cliente no recalcula porcentajes ni el res
 | Asistencia | Cerrado | Móvil: cards. Desktop: tabla, filtro y paginación **local** |
 | Estudiantes (gestión) | Cerrado | Paginación y `q` **server-side** |
 | Estudiantes del curso | Cerrado | Solo consulta |
-| Evaluaciones y notas | Cerrado | Parciales, evaluaciones, calificaciones |
-| Reportes | Cerrado | Cinco reportes de la API; DataGrid en desktop |
+| Evaluaciones y notas | Cerrado | Parciales, evaluaciones; calificar: búsqueda y paginación local |
+| Reportes | Cerrado | Cinco reportes; calificaciones: matriz + `Paginacion` + filtro de retirados en UI |
 | Catálogos académicos | Cerrado | Estructura + oferta; filtros locales |
 | Autenticación | Pendiente | La API tampoco la tiene |
 | Offline de negocio | Pendiente | PWA cachea estáticos, no listados |

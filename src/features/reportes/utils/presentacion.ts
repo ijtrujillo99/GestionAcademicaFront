@@ -1,4 +1,13 @@
-import type { FiltroFechasReporte } from '@/features/reportes/types'
+import type { FiltroFechasReporte, ReporteCalificacionesFila } from '@/features/reportes/types'
+
+const CLAVES_FIJAS_CALIFICACIONES = new Set([
+  'Carnet',
+  'Nombre Completo',
+  'AcumuladoTotal',
+  'EstadoInscripcion',
+  'IdEstudiante',
+  'IdInscripcion',
+])
 
 export function rutaConFechas(base: string, filtros?: FiltroFechasReporte): string {
   const params = new URLSearchParams()
@@ -37,12 +46,11 @@ export function etiquetaCeldaEvaluacion(valor: string | number | undefined): str
 }
 
 export function clavesEvaluacion(filas: Record<string, string | number>[]): string[] {
-  const fijas = new Set(['Carnet', 'Nombre Completo', 'AcumuladoTotal'])
   const orden: string[] = []
   const visto = new Set<string>()
   for (const fila of filas) {
     for (const clave of Object.keys(fila)) {
-      if (fijas.has(clave) || visto.has(clave)) {
+      if (CLAVES_FIJAS_CALIFICACIONES.has(clave) || visto.has(clave)) {
         continue
       }
       visto.add(clave)
@@ -50,6 +58,28 @@ export function clavesEvaluacion(filas: Record<string, string | number>[]): stri
     }
   }
   return orden
+}
+
+function celdaSinNotaReal(valor: string | number | undefined): boolean {
+  if (valor === undefined || valor === '') {
+    return true
+  }
+  if (typeof valor === 'string') {
+    const texto = valor.trim().toLowerCase()
+    return texto === '' || texto === 'sin evaluar' || texto === '0'
+  }
+  return valor === 0
+}
+
+export function esRetiradaSinNotasReales(
+  fila: ReporteCalificacionesFila,
+  evaluaciones: string[],
+): boolean {
+  if (String(fila.EstadoInscripcion) !== 'Retirada') {
+    return false
+  }
+
+  return evaluaciones.every((clave) => celdaSinNotaReal(fila[clave]))
 }
 
 export function etiquetaNulo(valor: number | null | undefined): string {

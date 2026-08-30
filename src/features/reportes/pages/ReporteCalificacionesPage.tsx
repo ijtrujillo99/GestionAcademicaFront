@@ -16,7 +16,11 @@ import { EncabezadoReporte } from '@/features/reportes/components/EncabezadoRepo
 import { useReporteCalificaciones } from '@/features/reportes/hooks/useReportes'
 import type { ReporteCalificacionesFila } from '@/features/reportes/types'
 import { exportarCalificacionesExcel } from '@/features/reportes/utils/exportarCalificaciones'
-import { clavesEvaluacion, etiquetaCeldaEvaluacion } from '@/features/reportes/utils/presentacion'
+import {
+  clavesEvaluacion,
+  esRetiradaSinNotasReales,
+  etiquetaCeldaEvaluacion,
+} from '@/features/reportes/utils/presentacion'
 import { coincideBusqueda } from '@/features/estudiantes/utils/normalizarTexto'
 import { PAGINA_INICIAL, TAMANOS_PAGINA, TAMANO_PAGINA_INICIAL } from '@/shared/api/paged'
 import { ErrorCarga, EstadoCarga } from '@/shared/components/EstadoCarga'
@@ -36,15 +40,19 @@ export function ReporteCalificacionesPage() {
   const [pageSize, setPageSize] = useState(TAMANO_PAGINA_INICIAL)
   const dinamicas = useMemo(() => clavesEvaluacion(data ?? []), [data])
   const hayFilas = (data?.length ?? 0) > 0
+  const visiblesEnGrilla = useMemo(
+    () => (data ?? []).filter((fila) => !esRetiradaSinNotasReales(fila, dinamicas)),
+    [data, dinamicas],
+  )
 
   const filtrados = useMemo(
     () =>
-      (data ?? []).filter(
+      visiblesEnGrilla.filter(
         (fila) =>
           coincideBusqueda(fila.Carnet, consulta) ||
           coincideBusqueda(String(fila['Nombre Completo']), consulta),
       ),
-    [consulta, data],
+    [consulta, visiblesEnGrilla],
   )
   const totalItems = filtrados.length
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize) || 1)
@@ -143,12 +151,14 @@ export function ReporteCalificacionesPage() {
           <Typography variant="caption" color="text.secondary">
             {consulta.trim()
               ? `${totalItems} ${totalItems === 1 ? 'resultado' : 'resultados'}`
-              : `${data.length} ${data.length === 1 ? 'estudiante' : 'estudiantes'}`}
+              : `${visiblesEnGrilla.length} ${visiblesEnGrilla.length === 1 ? 'estudiante' : 'estudiantes'}`}
           </Typography>
 
           {totalItems === 0 ? (
             <Typography color="text.secondary">
-              {`No encontramos estudiantes para "${consulta.trim()}".`}
+              {consulta.trim()
+                ? `No encontramos estudiantes para "${consulta.trim()}".`
+                : 'No hay estudiantes para mostrar.'}
             </Typography>
           ) : (
             <Stack spacing={{ xs: 3.5, sm: 2 }}>
@@ -171,7 +181,7 @@ export function ReporteCalificacionesPage() {
                   <DataGrid
                     rows={filtrados}
                     columns={columnas}
-                    getRowId={(fila) => fila.Carnet}
+                    getRowId={(fila) => fila.IdInscripcion || fila.Carnet}
                     autoHeight
                     disableRowSelectionOnClick
                     hideFooter
