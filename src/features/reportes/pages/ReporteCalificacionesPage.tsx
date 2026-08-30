@@ -1,7 +1,10 @@
 import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined'
+import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
+import InputAdornment from '@mui/material/InputAdornment'
 import Stack from '@mui/material/Stack'
+import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { useTheme } from '@mui/material/styles'
 import useMediaQuery from '@mui/material/useMediaQuery'
@@ -14,7 +17,10 @@ import { useReporteCalificaciones } from '@/features/reportes/hooks/useReportes'
 import type { ReporteCalificacionesFila } from '@/features/reportes/types'
 import { exportarCalificacionesExcel } from '@/features/reportes/utils/exportarCalificaciones'
 import { clavesEvaluacion, etiquetaCeldaEvaluacion } from '@/features/reportes/utils/presentacion'
+import { coincideBusqueda } from '@/features/estudiantes/utils/normalizarTexto'
+import { PAGINA_INICIAL, TAMANOS_PAGINA, TAMANO_PAGINA_INICIAL } from '@/shared/api/paged'
 import { ErrorCarga, EstadoCarga } from '@/shared/components/EstadoCarga'
+import { Paginacion } from '@/shared/components/Paginacion'
 import { FilaCompacta, ListaCompacta } from '@/shared/components/presentacion/ListaCompacta'
 
 export function ReporteCalificacionesPage() {
@@ -23,10 +29,32 @@ export function ReporteCalificacionesPage() {
   const { data, isPending, isError, error } = useReporteCalificaciones(idCurso)
   const { curso } = useCurso(idCurso)
   const theme = useTheme()
-  const esMovil = useMediaQuery(theme.breakpoints.down('sm'))
+  const esMovil = useMediaQuery(theme.breakpoints.down('sm'), { noSsr: true })
   const [exportando, setExportando] = useState(false)
+  const [consulta, setConsulta] = useState('')
+  const [page, setPage] = useState(PAGINA_INICIAL)
+  const [pageSize, setPageSize] = useState(TAMANO_PAGINA_INICIAL)
   const dinamicas = useMemo(() => clavesEvaluacion(data ?? []), [data])
   const hayFilas = (data?.length ?? 0) > 0
+
+  const filtrados = useMemo(
+    () =>
+      (data ?? []).filter(
+        (fila) =>
+          coincideBusqueda(fila.Carnet, consulta) ||
+          coincideBusqueda(String(fila['Nombre Completo']), consulta),
+      ),
+    [consulta, data],
+  )
+  const totalItems = filtrados.length
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize) || 1)
+  const paginaSegura = Math.min(page, totalPages)
+  const visibles = filtrados.slice((paginaSegura - 1) * pageSize, paginaSegura * pageSize)
+
+  function cambiarConsulta(valor: string) {
+    setConsulta(valor)
+    setPage(PAGINA_INICIAL)
+  }
 
   async function exportar() {
     if (!data?.length) {
@@ -42,16 +70,31 @@ export function ReporteCalificacionesPage() {
 
   const columnas = useMemo((): GridColDef<ReporteCalificacionesFila>[] => {
     return [
-      { field: 'Carnet', headerName: 'Carnet', minWidth: 120 },
-      { field: 'Nombre Completo', headerName: 'Nombre Completo', minWidth: 220, flex: 1 },
+      { field: 'Carnet', headerName: 'Carnet', width: 128, minWidth: 110 },
+      {
+        field: 'Nombre Completo',
+        headerName: 'Nombre Completo',
+        minWidth: 260,
+        flex: 1,
+      },
       ...dinamicas.map((clave) => ({
         field: clave,
         headerName: clave,
-        minWidth: 180,
+        width: 118,
+        minWidth: 104,
+        align: 'center' as const,
+        headerAlign: 'center' as const,
         valueGetter: (_valor: unknown, fila: ReporteCalificacionesFila) => fila[clave],
         valueFormatter: (valor: string | number) => etiquetaCeldaEvaluacion(valor),
       })),
-      { field: 'AcumuladoTotal', headerName: 'Acumulado', minWidth: 120, type: 'number' },
+      {
+        field: 'AcumuladoTotal',
+        headerName: 'Acumulado',
+        width: 112,
+        type: 'number',
+        align: 'center',
+        headerAlign: 'center',
+      },
     ]
   }, [dinamicas])
 
@@ -72,39 +115,101 @@ export function ReporteCalificacionesPage() {
           </Button>
         }
       />
+
       {isPending ? <EstadoCarga etiqueta="Cargando reporte…" /> : null}
       {isError ? <ErrorCarga error={error} /> : null}
       {!isPending && !isError && (data?.length ?? 0) === 0 ? (
         <Typography color="text.secondary">No hay calificaciones para este curso.</Typography>
       ) : null}
+
       {!isPending && !isError && data && data.length > 0 ? (
-        esMovil ? (
-          <ListaCompacta>
-            {data.map((fila) => (
-              <FilaCompacta
-                key={fila.Carnet}
-                titulo={String(fila['Nombre Completo'])}
-                secundario={fila.Carnet}
-                destacado={`Acumulado ${fila.AcumuladoTotal}`}
-                meta={dinamicas
-                  .map((clave) => `${clave}: ${etiquetaCeldaEvaluacion(fila[clave])}`)
-                  .join(' · ')}
+        <Stack spacing={2}>
+          <TextField
+            label="Buscar por nombre o carnet"
+            value={consulta}
+            onChange={(evento) => cambiarConsulta(evento.target.value)}
+            fullWidth
+            slotProps={{
+              input: {
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchOutlinedIcon fontSize="small" color="action" />
+                  </InputAdornment>
+                ),
+              },
+            }}
+          />
+
+          <Typography variant="caption" color="text.secondary">
+            {consulta.trim()
+              ? `${totalItems} ${totalItems === 1 ? 'resultado' : 'resultados'}`
+              : `${data.length} ${data.length === 1 ? 'estudiante' : 'estudiantes'}`}
+          </Typography>
+
+          {totalItems === 0 ? (
+            <Typography color="text.secondary">
+              {`No encontramos estudiantes para "${consulta.trim()}".`}
+            </Typography>
+          ) : (
+            <Stack spacing={{ xs: 3.5, sm: 2 }}>
+              {esMovil ? (
+                <ListaCompacta>
+                  {visibles.map((fila) => (
+                    <FilaCompacta
+                      key={fila.Carnet}
+                      titulo={String(fila['Nombre Completo'])}
+                      secundario={fila.Carnet}
+                      destacado={`Acumulado ${fila.AcumuladoTotal}`}
+                      meta={dinamicas
+                        .map((clave) => `${clave}: ${etiquetaCeldaEvaluacion(fila[clave])}`)
+                        .join(' · ')}
+                    />
+                  ))}
+                </ListaCompacta>
+              ) : (
+                <Box sx={{ overflowX: 'auto' }}>
+                  <DataGrid
+                    rows={filtrados}
+                    columns={columnas}
+                    getRowId={(fila) => fila.Carnet}
+                    autoHeight
+                    disableRowSelectionOnClick
+                    hideFooter
+                    pageSizeOptions={[...TAMANOS_PAGINA]}
+                    paginationModel={{ page: paginaSegura - 1, pageSize }}
+                    onPaginationModelChange={(modelo) => {
+                      setPage(modelo.page + 1)
+                      setPageSize(modelo.pageSize)
+                    }}
+                    columnHeaderHeight={dinamicas.length > 0 ? 132 : 56}
+                    sx={{
+                      '& .MuiDataGrid-columnHeaderTitle': {
+                        whiteSpace: 'normal',
+                        lineHeight: 1.25,
+                        textAlign: 'center',
+                      },
+                      '& .MuiDataGrid-row:nth-of-type(even)': {
+                        bgcolor: 'action.hover',
+                      },
+                    }}
+                  />
+                </Box>
+              )}
+
+              <Paginacion
+                page={paginaSegura}
+                pageSize={pageSize}
+                totalItems={totalItems}
+                totalPages={totalPages}
+                onPageChange={setPage}
+                onPageSizeChange={(siguiente) => {
+                  setPageSize(siguiente)
+                  setPage(PAGINA_INICIAL)
+                }}
               />
-            ))}
-          </ListaCompacta>
-        ) : (
-          <Box sx={{ overflowX: 'auto' }}>
-            <DataGrid
-              rows={data}
-              columns={columnas}
-              getRowId={(fila) => fila.Carnet}
-              autoHeight
-              disableRowSelectionOnClick
-              pageSizeOptions={[25, 50, 100]}
-              initialState={{ pagination: { paginationModel: { pageSize: 50 } } }}
-            />
-          </Box>
-        )
+            </Stack>
+          )}
+        </Stack>
       ) : null}
     </Stack>
   )
