@@ -455,7 +455,7 @@ Alineadas con el README de la API. El cliente no recalcula porcentajes ni el res
 - Crear un estudiante no lo matricula. Inscribir es `POST .../inscripciones` desde la ficha.
 - La lista `/cursos/:cursoId/estudiantes` es de consulta. La matrícula se gestiona en `/estudiantes`.
 - Asistencia: `null` = sin registro. Ausente ≠ sin registro. El PUT envía solo filas modificadas y nunca convierte `null` en un estado.
-- «Marcar a todos presentes» aplica a **toda** la sesión, no a la página visible en desktop.
+- «Marcar a todos presentes» y «Marcar a todos ausentes» aplican a **toda** la sesión, no a la página visible en desktop. El de ausentes aparece cuando ya hay al menos un registro.
 - Calificaciones: `null` = sin evaluar. `0` es un cero válido. Búsqueda y paginación son locales; el guardado envía **todas** las filas sucias, no solo la página visible.
 - Reportes: la UI pinta lo que devuelve el stored procedure. No recalcula acumulados.
 - Reporte de calificaciones: la grilla oculta `EstadoInscripcion === Retirada` sin notas reales (`0` / `sin evaluar` / vacío). Un retirado con nota real (por ejemplo un 7) **sí** se muestra. `EstadoInscripcion`, `IdEstudiante` e `IdInscripcion` no se ven en la tabla ni en el Excel. **Exportar a Excel** usa el JSON completo (todos los inscritos, sin recorte por página ni búsqueda). Los ceros de un retirado sin notas los pone la API.
