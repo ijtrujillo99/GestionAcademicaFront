@@ -89,6 +89,7 @@ function AsistenciaForm({ cursoId, data }: { cursoId: number; data: ClaseAsisten
   const idPresente = data.estados.find((estado) => estado.nombre === 'Presente')?.idEstadoAsistencia
   const idAusente = data.estados.find((estado) => estado.nombre === 'Ausente')?.idEstadoAsistencia
   const hayRegistros = data.filas.some((fila) => (borrador[fila.idInscripcion] ?? null) != null)
+  const haySinRegistro = data.filas.some((fila) => (borrador[fila.idInscripcion] ?? null) == null)
 
   const filtrados = useMemo(() => {
     return data.filas.filter((fila) => {
@@ -124,12 +125,32 @@ function AsistenciaForm({ cursoId, data }: { cursoId: number; data: ClaseAsisten
     setPage(PAGINA_INICIAL)
   }
 
-  function marcarTodos(idEstado: number) {
+  function marcarTodosPresentes() {
+    if (idPresente === undefined) {
+      return
+    }
+
     const siguiente: Record<number, number | null> = {}
     for (const fila of data.filas) {
-      siguiente[fila.idInscripcion] = idEstado
+      siguiente[fila.idInscripcion] = idPresente
     }
     setBorrador(siguiente)
+  }
+
+  function marcarSinRegistroAusentes() {
+    if (idAusente === undefined) {
+      return
+    }
+
+    setBorrador((actual) => {
+      const siguiente = { ...actual }
+      for (const fila of data.filas) {
+        if ((siguiente[fila.idInscripcion] ?? null) == null) {
+          siguiente[fila.idInscripcion] = idAusente
+        }
+      }
+      return siguiente
+    })
   }
 
   function seleccionar(idInscripcion: number, idEstado: number | null) {
@@ -163,8 +184,9 @@ function AsistenciaForm({ cursoId, data }: { cursoId: number; data: ClaseAsisten
           <AccionesMasivasAsistencia
             idPresente={idPresente}
             idAusente={idAusente}
-            hayRegistros={hayRegistros}
-            onMarcarTodos={marcarTodos}
+            mostrarAusentes={hayRegistros && haySinRegistro}
+            onMarcarPresentes={marcarTodosPresentes}
+            onMarcarAusentes={marcarSinRegistroAusentes}
             mb={2}
           />
           <Stack spacing={1.5}>
@@ -224,8 +246,9 @@ function AsistenciaForm({ cursoId, data }: { cursoId: number; data: ClaseAsisten
           <AccionesMasivasAsistencia
             idPresente={idPresente}
             idAusente={idAusente}
-            hayRegistros={hayRegistros}
-            onMarcarTodos={marcarTodos}
+            mostrarAusentes={hayRegistros && haySinRegistro}
+            onMarcarPresentes={marcarTodosPresentes}
+            onMarcarAusentes={marcarSinRegistroAusentes}
           />
 
           {totalItems === 0 ? (
@@ -317,30 +340,32 @@ function AsistenciaForm({ cursoId, data }: { cursoId: number; data: ClaseAsisten
 function AccionesMasivasAsistencia({
   idPresente,
   idAusente,
-  hayRegistros,
-  onMarcarTodos,
+  mostrarAusentes,
+  onMarcarPresentes,
+  onMarcarAusentes,
   mb,
 }: {
   idPresente: number | undefined
   idAusente: number | undefined
-  hayRegistros: boolean
-  onMarcarTodos: (idEstado: number) => void
+  mostrarAusentes: boolean
+  onMarcarPresentes: () => void
+  onMarcarAusentes: () => void
   mb?: number
 }) {
-  if (idPresente === undefined && (!hayRegistros || idAusente === undefined)) {
+  if (idPresente === undefined && (!mostrarAusentes || idAusente === undefined)) {
     return null
   }
 
   return (
     <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', mb }}>
       {idPresente !== undefined ? (
-        <Button variant="outlined" onClick={() => onMarcarTodos(idPresente)}>
+        <Button variant="outlined" onClick={onMarcarPresentes}>
           Marcar a todos presentes
         </Button>
       ) : null}
-      {hayRegistros && idAusente !== undefined ? (
-        <Button variant="outlined" color="error" onClick={() => onMarcarTodos(idAusente)}>
-          Marcar a todos ausentes
+      {mostrarAusentes && idAusente !== undefined ? (
+        <Button variant="outlined" color="error" onClick={onMarcarAusentes}>
+          Marcar sin registro como ausentes
         </Button>
       ) : null}
     </Stack>
