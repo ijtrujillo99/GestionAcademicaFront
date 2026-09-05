@@ -42,7 +42,7 @@ function valorCelda(
   return String(valor)
 }
 
-function nombreArchivoSeguro(nombre: string): string {
+export function nombreArchivoSeguro(nombre: string): string {
   const limpio = nombre
     .replace(/[<>:"/\\|?*]+/g, '')
     .replace(/\s+/g, '_')
