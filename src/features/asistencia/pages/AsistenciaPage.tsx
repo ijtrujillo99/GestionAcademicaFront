@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
+import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined'
 import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
@@ -23,6 +24,8 @@ import { EstudianteAsistenciaCard } from '@/features/asistencia/components/Estud
 import { useAsistencia } from '@/features/asistencia/hooks/useAsistencia'
 import { useGuardarAsistencia } from '@/features/asistencia/hooks/useGuardarAsistencia'
 import type { AsistenciaCambio, ClaseAsistencia } from '@/features/asistencia/types'
+import { exportarAsistenciaExcel } from '@/features/asistencia/utils/exportarAsistenciaExcel'
+import { useCurso } from '@/features/cursos/hooks/useCursos'
 import { coincideBusqueda } from '@/features/estudiantes/utils/normalizarTexto'
 import { mensajeError } from '@/shared/api/errors'
 import { PAGINA_INICIAL, TAMANO_PAGINA_INICIAL } from '@/shared/api/paged'
@@ -59,6 +62,7 @@ export function AsistenciaPage() {
 
 function AsistenciaForm({ cursoId, data }: { cursoId: number; data: ClaseAsistencia }) {
   const guardar = useGuardarAsistencia(data.idClase, cursoId)
+  const { curso } = useCurso(cursoId)
   const [borrador, setBorrador] = useState(() => mapaInicial(data))
   const [aviso, setAviso] = useState<string | null>(null)
   const [editandoTema, setEditandoTema] = useState(false)
@@ -66,6 +70,7 @@ function AsistenciaForm({ cursoId, data }: { cursoId: number; data: ClaseAsisten
   const [filtroEstado, setFiltroEstado] = useState<FiltroEstado>('todos')
   const [page, setPage] = useState(PAGINA_INICIAL)
   const [pageSize, setPageSize] = useState(TAMANO_PAGINA_INICIAL)
+  const [exportando, setExportando] = useState(false)
   const theme = useTheme()
   const esMovil = useMediaQuery(theme.breakpoints.down('sm'), { noSsr: true })
 
@@ -160,6 +165,25 @@ function AsistenciaForm({ cursoId, data }: { cursoId: number; data: ClaseAsisten
     }))
   }
 
+  async function exportar() {
+    if (filtrados.length === 0) {
+      return
+    }
+    setExportando(true)
+    try {
+      await exportarAsistenciaExcel({
+        filas: filtrados,
+        estados: data.estados,
+        borrador,
+        fecha: data.fecha,
+        tema: data.tema,
+        curso,
+      })
+    } finally {
+      setExportando(false)
+    }
+  }
+
   const etiquetaGuardar = guardar.isPending
     ? 'Guardando…'
     : cambios.length === 0
@@ -187,6 +211,13 @@ function AsistenciaForm({ cursoId, data }: { cursoId: number; data: ClaseAsisten
             mostrarAusentes={hayRegistros && haySinRegistro}
             onMarcarPresentes={marcarTodosPresentes}
             onMarcarAusentes={marcarSinRegistroAusentes}
+            extra={
+              <BotonExportarAsistencia
+                disabled={filtrados.length === 0 || exportando}
+                exportando={exportando}
+                onClick={() => void exportar()}
+              />
+            }
             mb={2}
           />
           <Stack spacing={1.5}>
@@ -240,7 +271,9 @@ function AsistenciaForm({ cursoId, data }: { cursoId: number; data: ClaseAsisten
           </Stack>
 
           <Typography variant="caption" color="text.secondary">
-            {data.filas.length === 1 ? '1 estudiante' : `${data.filas.length} estudiantes`}
+            {consulta.trim() || filtroEstado !== 'todos'
+              ? `${totalItems} ${totalItems === 1 ? 'resultado' : 'resultados'}`
+              : `${data.filas.length} ${data.filas.length === 1 ? 'estudiante' : 'estudiantes'}`}
           </Typography>
 
           <AccionesMasivasAsistencia
@@ -249,6 +282,13 @@ function AsistenciaForm({ cursoId, data }: { cursoId: number; data: ClaseAsisten
             mostrarAusentes={hayRegistros && haySinRegistro}
             onMarcarPresentes={marcarTodosPresentes}
             onMarcarAusentes={marcarSinRegistroAusentes}
+            extra={
+              <BotonExportarAsistencia
+                disabled={filtrados.length === 0 || exportando}
+                exportando={exportando}
+                onClick={() => void exportar()}
+              />
+            }
           />
 
           {totalItems === 0 ? (
@@ -337,12 +377,34 @@ function AsistenciaForm({ cursoId, data }: { cursoId: number; data: ClaseAsisten
   )
 }
 
+function BotonExportarAsistencia({
+  disabled,
+  exportando,
+  onClick,
+}: {
+  disabled: boolean
+  exportando: boolean
+  onClick: () => void
+}) {
+  return (
+    <Button
+      variant="outlined"
+      startIcon={<FileDownloadOutlinedIcon />}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {exportando ? 'Exportando…' : 'Exportar a Excel'}
+    </Button>
+  )
+}
+
 function AccionesMasivasAsistencia({
   idPresente,
   idAusente,
   mostrarAusentes,
   onMarcarPresentes,
   onMarcarAusentes,
+  extra,
   mb,
 }: {
   idPresente: number | undefined
@@ -350,9 +412,10 @@ function AccionesMasivasAsistencia({
   mostrarAusentes: boolean
   onMarcarPresentes: () => void
   onMarcarAusentes: () => void
+  extra?: ReactNode
   mb?: number
 }) {
-  if (idPresente === undefined && (!mostrarAusentes || idAusente === undefined)) {
+  if (idPresente === undefined && (!mostrarAusentes || idAusente === undefined) && !extra) {
     return null
   }
 
@@ -368,6 +431,7 @@ function AccionesMasivasAsistencia({
           Marcar sin registro como ausentes
         </Button>
       ) : null}
+      {extra}
     </Stack>
   )
 }

@@ -42,6 +42,18 @@ function valorCelda(
   return String(valor)
 }
 
+export function descargarBufferExcel(buffer: ArrayBuffer, nombreArchivo: string) {
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  })
+  const url = URL.createObjectURL(blob)
+  const enlace = document.createElement('a')
+  enlace.href = url
+  enlace.download = `${nombreArchivo}.xlsx`
+  enlace.click()
+  URL.revokeObjectURL(url)
+}
+
 export function nombreArchivoSeguro(nombre: string): string {
   const limpio = nombre
     .replace(/[<>:"/\\|?*]+/g, '')
