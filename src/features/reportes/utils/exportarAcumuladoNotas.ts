@@ -5,11 +5,11 @@ import type {
   ReporteAcumuladoNotasFila,
 } from '@/features/reportes/types'
 import { descargarBufferExcel, nombreArchivoSeguro } from '@/features/reportes/utils/exportarExcel'
-import { etiquetaInclusionAcumulado } from '@/features/reportes/utils/presentacion'
+import { detalleFiltrosAcumulado } from '@/features/reportes/utils/presentacion'
 
 const COLOR_ENCABEZADO = 'FF1F497D'
 const COLOR_ACENTO = 'FF4F81BD'
-const FILA_TABLA = 5
+const FILA_TABLA = 6
 
 function pintarTitulo(hoja: Worksheet, titulo: string, columnas: number) {
   hoja.mergeCells(1, 1, 1, columnas)
@@ -60,19 +60,37 @@ export async function exportarAcumuladoNotasExcel({
     pageSetup: { orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
   })
 
-  pintarTitulo(hoja, 'Acumulado de notas', 8)
+  const subtitulo = [encabezado?.Carrera, encabezado?.Grupo, encabezado?.Docente]
+    .filter(Boolean)
+    .join(' · ')
+
+  pintarTitulo(hoja, encabezado?.Curso || 'Acumulado de notas', 8)
   pintarMeta(hoja, 2, [
-    ['Curso', encabezado?.Curso ?? ''],
-    ['Carrera', encabezado?.Carrera ?? ''],
-    ['Grupo', encabezado?.Grupo ?? ''],
-    ['Docente', encabezado?.Docente ?? ''],
-  ])
-  pintarMeta(hoja, 3, [
-    ['Área', encabezado?.AreaConocimiento ?? ''],
+    ['Contexto', subtitulo],
     ['Estudiantes', encabezado?.CantEstudiantes ?? filas.length],
-    ['Incluye', etiquetaInclusionAcumulado(filtros)],
     ['Fecha de exportación', new Date().toLocaleDateString('es-NI')],
   ])
+
+  hoja.mergeCells(3, 2, 3, 8)
+  const etiquetaArea = hoja.getCell(3, 1)
+  const valorArea = hoja.getCell(3, 2)
+  etiquetaArea.value = 'Área'
+  etiquetaArea.font = { name: 'Calibri', size: 11, bold: true, color: { argb: COLOR_ENCABEZADO } }
+  valorArea.value = encabezado?.AreaConocimiento ?? ''
+  valorArea.font = { name: 'Calibri', size: 11, color: { argb: COLOR_ENCABEZADO } }
+  valorArea.alignment = { wrapText: true }
+  if ((encabezado?.AreaConocimiento ?? '').length > 80) {
+    hoja.getRow(3).height = 30
+  }
+
+  hoja.mergeCells(4, 1, 4, 8)
+  const celdaFiltros = hoja.getCell(4, 1)
+  celdaFiltros.value = detalleFiltrosAcumulado(filtros)
+    .map(([etiqueta, valor]) => `${etiqueta}: ${valor}`)
+    .join('   ·   ')
+  celdaFiltros.font = { name: 'Calibri', size: 11, color: { argb: COLOR_ENCABEZADO } }
+  celdaFiltros.alignment = { wrapText: true, vertical: 'middle' }
+  hoja.getRow(4).height = 28
 
   const cuerpo = filas.map((fila) => [fila.CodigoSingu, fila.Nombre, fila.Notas])
   hoja.addTable({
@@ -86,7 +104,7 @@ export async function exportarAcumuladoNotasExcel({
       showColumnStripes: false,
     },
     columns: [
-      { name: 'Código', filterButton: true },
+      { name: 'Código SINGU', filterButton: true },
       { name: 'Nombre', filterButton: true },
       { name: 'Notas', filterButton: true },
     ],
@@ -102,6 +120,7 @@ export async function exportarAcumuladoNotasExcel({
   hoja.getColumn(2).width = Math.min(48, Math.max(28, anchoNombre + 2))
   hoja.getColumn(3).width = 12
   hoja.getColumn(3).numFmt = '0.00'
+  hoja.getColumn(3).alignment = { horizontal: 'right' }
 
   const partesNombre = ['Acumulado_notas', encabezado?.Curso, encabezado?.Grupo].filter(Boolean)
   const buffer = await libro.xlsx.writeBuffer()

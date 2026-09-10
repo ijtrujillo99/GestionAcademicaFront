@@ -65,18 +65,36 @@ export function hayInclusionAcumulado(filtros: FiltroAcumuladoNotas): boolean {
 export function etiquetaInclusionAcumulado(filtros: FiltroAcumuladoNotas): string {
   const partes: string[] = []
   if (filtros.incluirAcumuladoParcialI) {
-    partes.push('Acumulado P.I')
+    partes.push('P.I acumulado (antes del examen)')
   }
   if (filtros.incluirExamenParcialI) {
-    partes.push('Examen P.I')
+    partes.push('P.I examen')
   }
   if (filtros.incluirAcumuladoParcialII) {
-    partes.push('Acumulado P.II')
+    partes.push('P.II acumulado (antes del examen)')
   }
   if (filtros.incluirExamenParcialII) {
-    partes.push('Examen P.II')
+    partes.push('P.II examen')
   }
   return partes.join(' + ') || 'Sin inclusión'
+}
+
+export function detalleFiltrosAcumulado(filtros: FiltroAcumuladoNotas): [string, string][] {
+  return [
+    ['P.I acumulado (antes del examen)', filtros.incluirAcumuladoParcialI ? 'Sí' : 'No'],
+    ['P.I examen', filtros.incluirExamenParcialI ? 'Sí' : 'No'],
+    ['P.II acumulado (antes del examen)', filtros.incluirAcumuladoParcialII ? 'Sí' : 'No'],
+    ['P.II examen', filtros.incluirExamenParcialII ? 'Sí' : 'No'],
+  ]
+}
+
+export function searchParamsAcumulado(filtros: FiltroAcumuladoNotas): URLSearchParams {
+  const siguiente = new URLSearchParams()
+  siguiente.set('incluirAcumuladoParcialI', String(filtros.incluirAcumuladoParcialI))
+  siguiente.set('incluirExamenParcialI', String(filtros.incluirExamenParcialI))
+  siguiente.set('incluirAcumuladoParcialII', String(filtros.incluirAcumuladoParcialII))
+  siguiente.set('incluirExamenParcialII', String(filtros.incluirExamenParcialII))
+  return siguiente
 }
 
 export function etiquetaNota(valor: number): string {

@@ -4,36 +4,34 @@ import Button from '@mui/material/Button'
 import Menu from '@mui/material/Menu'
 import MenuItem from '@mui/material/MenuItem'
 import Stack from '@mui/material/Stack'
+import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import { useTheme } from '@mui/material/styles'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { DataGrid, type GridColDef } from '@mui/x-data-grid'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
-import { EncabezadoReporte } from '@/features/reportes/components/EncabezadoReporte'
 import { FiltroAcumuladoNotas } from '@/features/reportes/components/FiltroAcumuladoNotas'
 import { useReporteAcumuladoNotas } from '@/features/reportes/hooks/useReportes'
-import type { ReporteAcumuladoNotasFila } from '@/features/reportes/types'
+import type { EncabezadoAcumuladoNotas, ReporteAcumuladoNotasFila } from '@/features/reportes/types'
 import { exportarAcumuladoNotasExcel } from '@/features/reportes/utils/exportarAcumuladoNotas'
 import { exportarAcumuladoNotasPdf } from '@/features/reportes/utils/exportarAcumuladoNotasPdf'
-import {
-  etiquetaInclusionAcumulado,
-  etiquetaNota,
-  filtrosAcumuladoDesdeUrl,
-} from '@/features/reportes/utils/presentacion'
+import { etiquetaNota, filtrosAcumuladoDesdeUrl } from '@/features/reportes/utils/presentacion'
 import { ErrorCarga, EstadoCarga } from '@/shared/components/EstadoCarga'
 import { FilaCompacta, ListaCompacta } from '@/shared/components/presentacion/ListaCompacta'
 
 type FilaGrilla = ReporteAcumuladoNotasFila & { idFila: number }
 
 const columnas: GridColDef<FilaGrilla>[] = [
-  { field: 'CodigoSingu', headerName: 'Código', minWidth: 130 },
+  { field: 'CodigoSingu', headerName: 'Código SINGU', minWidth: 140 },
   { field: 'Nombre', headerName: 'Nombre', minWidth: 240, flex: 1 },
   {
     field: 'Notas',
     headerName: 'Notas',
     minWidth: 110,
     type: 'number',
+    align: 'right',
+    headerAlign: 'right',
     valueFormatter: (value: number) => etiquetaNota(value),
   },
 ]
@@ -48,7 +46,6 @@ export function ReporteAcumuladoNotasPage() {
   const esMovil = useMediaQuery(theme.breakpoints.down('sm'))
   const [exportando, setExportando] = useState(false)
   const hayFilas = (data?.filas.length ?? 0) > 0
-  const encabezado = data?.encabezado
 
   async function exportar(formato: 'excel' | 'pdf') {
     if (!data) {
@@ -69,10 +66,8 @@ export function ReporteAcumuladoNotasPage() {
 
   return (
     <Stack spacing={2}>
-      <EncabezadoReporte
-        cursoId={idCurso}
-        titulo="Acumulado de notas"
-        descripcion="Suma las notas según lo que incluya de cada parcial. Los totales vienen de la API."
+      <EncabezadoAcumulado
+        encabezado={data?.encabezado}
         acciones={
           <BotonExportarAcumulado
             disabled={!hayFilas || exportando}
@@ -80,31 +75,13 @@ export function ReporteAcumuladoNotasPage() {
             onExportar={(formato) => void exportar(formato)}
           />
         }
-        extra={<FiltroAcumuladoNotas />}
       />
-
-      {encabezado ? (
-        <div>
-          <Typography variant="body2" sx={{ fontWeight: 600 }}>
-            {[encabezado.Curso, encabezado.Grupo].filter(Boolean).join(' · ')}
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            {[encabezado.Carrera, encabezado.Docente].filter(Boolean).join(' · ')}
-          </Typography>
-          <Typography variant="caption" color="text.secondary">
-            {encabezado.CantEstudiantes}{' '}
-            {encabezado.CantEstudiantes === 1 ? 'estudiante' : 'estudiantes'} · Incluye{' '}
-            {etiquetaInclusionAcumulado(filtros)}
-          </Typography>
-        </div>
-      ) : null}
+      <FiltroAcumuladoNotas />
 
       {isPending ? <EstadoCarga etiqueta="Cargando reporte…" /> : null}
       {isError ? <ErrorCarga error={error} /> : null}
       {!isPending && !isError && data && data.filas.length === 0 ? (
-        <Typography color="text.secondary">
-          No hay estudiantes activos para este filtro.
-        </Typography>
+        <Typography color="text.secondary">No hay estudiantes activos en este curso.</Typography>
       ) : null}
 
       {!isPending && !isError && hayFilas && data ? (
@@ -130,6 +107,56 @@ export function ReporteAcumuladoNotasPage() {
           />
         )
       ) : null}
+    </Stack>
+  )
+}
+
+function EncabezadoAcumulado({
+  encabezado,
+  acciones,
+}: {
+  encabezado?: EncabezadoAcumuladoNotas
+  acciones: ReactNode
+}) {
+  const estudiantes = encabezado?.CantEstudiantes
+  const subtitulo = [encabezado?.Carrera, encabezado?.Grupo, encabezado?.Docente].filter(Boolean).join(' · ')
+
+  return (
+    <Stack
+      direction="row"
+      spacing={1.5}
+      useFlexGap
+      sx={{ justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap' }}
+    >
+      <div>
+        <Typography variant="h2">{encabezado?.Curso ?? 'Acumulado de notas'}</Typography>
+        {subtitulo ? (
+          <Typography color="text.secondary">{subtitulo}</Typography>
+        ) : (
+          <Typography color="text.secondary">
+            Elige qué incluir de cada parcial. La suma la calcula la API.
+          </Typography>
+        )}
+        {encabezado?.AreaConocimiento ? (
+          <Tooltip title={encabezado.AreaConocimiento}>
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{ display: 'block', mt: 0.25, maxWidth: 520, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+            >
+              {encabezado.AreaConocimiento}
+            </Typography>
+          </Tooltip>
+        ) : null}
+      </div>
+      <Stack spacing={1} sx={{ alignItems: { xs: 'stretch', sm: 'flex-end' } }}>
+        {estudiantes != null ? (
+          <Typography variant="body2" color="text.secondary" sx={{ textAlign: { sm: 'right' } }}>
+            {estudiantes} {estudiantes === 1 ? 'estudiante' : 'estudiantes'}
+          </Typography>
+        ) : null}
+        {acciones}
+      </Stack>
     </Stack>
   )
 }
