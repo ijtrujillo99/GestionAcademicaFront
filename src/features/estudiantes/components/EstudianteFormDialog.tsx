@@ -25,6 +25,7 @@ import { ErrorCarga, EstadoCarga } from '@/shared/components/EstadoCarga'
 
 const esquema = z.object({
   carnet: z.string().trim().min(1, 'El carnet es obligatorio').max(30, 'Máximo 30 caracteres'),
+  codigoPersona: z.string().trim().max(8, 'Máximo 8 caracteres'),
   nombre: z.string().trim().min(1, 'El nombre es obligatorio').max(150, 'Máximo 150 caracteres'),
   sexo: z.enum(['F', 'M']),
   correo: z.string().max(150, 'Máximo 150 caracteres'),
@@ -37,6 +38,7 @@ type Valores = z.infer<typeof esquema>
 
 const vacios: Valores = {
   carnet: '',
+  codigoPersona: '',
   nombre: '',
   sexo: 'F',
   correo: '',
@@ -48,6 +50,7 @@ const vacios: Valores = {
 function valoresDesdeEstudiante(estudiante: Estudiante): Valores {
   return {
     carnet: estudiante.carnet,
+    codigoPersona: estudiante.codigoPersona ?? '',
     nombre: estudiante.nombre,
     sexo: estudiante.sexo === 'M' ? 'M' : 'F',
     correo: estudiante.correo ?? '',
@@ -60,6 +63,7 @@ function valoresDesdeEstudiante(estudiante: Estudiante): Valores {
 function cuerpoDesdeValores(valores: Valores) {
   return {
     carnet: valores.carnet.trim(),
+    codigoPersona: valores.codigoPersona.trim() || null,
     nombre: valores.nombre.trim(),
     sexo: valores.sexo,
     correo: valores.correo.trim() || null,
@@ -155,6 +159,14 @@ export function EstudianteFormDialog({
                 error={Boolean(errors.carnet)}
                 helperText={errors.carnet?.message}
                 {...register('carnet')}
+              />
+              <TextField
+                label="Código de persona"
+                fullWidth
+                error={Boolean(errors.codigoPersona)}
+                helperText={errors.codigoPersona?.message ?? 'Opcional. Máximo 8 caracteres.'}
+                slotProps={{ htmlInput: { maxLength: 8 } }}
+                {...register('codigoPersona')}
               />
               <TextField
                 label="Nombre"

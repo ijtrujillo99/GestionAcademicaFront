@@ -26,6 +26,7 @@ export type CursoInscripciones = {
 export type Estudiante = {
   idEstudiante: number
   carnet: string
+  codigoPersona: string | null
   nombre: string
   sexo: string
   correo: string | null
@@ -49,6 +50,7 @@ export type CrearInscripcionCuerpo = {
 
 export type CrearEstudianteCuerpo = {
   carnet: string
+  codigoPersona: string | null
   nombre: string
   sexo: string
   correo: string | null

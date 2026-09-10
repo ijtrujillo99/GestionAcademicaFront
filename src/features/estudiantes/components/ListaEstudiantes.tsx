@@ -73,7 +73,7 @@ function EstudianteCardMovil({
           {estudiante.nombre}
         </Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
-          {estudiante.carnet}
+          {[estudiante.carnet, estudiante.codigoPersona].filter(Boolean).join(' · ')}
         </Typography>
         <Stack
           direction="row"
@@ -122,6 +122,7 @@ export function ListaEstudiantes({
       <TableHead>
         <TableRow>
           <TableCell>Carnet</TableCell>
+          <TableCell>Código</TableCell>
           <TableCell>Nombre</TableCell>
           <TableCell>Estado</TableCell>
           <TableCell align="right">Acciones</TableCell>
@@ -133,6 +134,11 @@ export function ListaEstudiantes({
             <TableCell>
               <Typography variant="body2" color="text.secondary">
                 {estudiante.carnet}
+              </Typography>
+            </TableCell>
+            <TableCell>
+              <Typography variant="body2" color="text.secondary">
+                {estudiante.codigoPersona ?? ''}
               </Typography>
             </TableCell>
             <TableCell>

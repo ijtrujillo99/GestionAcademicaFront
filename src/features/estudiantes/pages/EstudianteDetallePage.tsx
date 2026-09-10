@@ -59,7 +59,9 @@ export function EstudianteDetallePage() {
     <Stack spacing={2}>
       <div>
         <Typography variant="h1">{estudiante.nombre}</Typography>
-        <Typography color="text.secondary">{estudiante.carnet}</Typography>
+        <Typography color="text.secondary">
+          {[estudiante.carnet, estudiante.codigoPersona].filter(Boolean).join(' · ')}
+        </Typography>
       </div>
 
       <DetailCard
@@ -71,6 +73,7 @@ export function EstudianteDetallePage() {
         }
       >
         <Stack spacing={0.5}>
+          <Typography variant="body2">Código de persona: {estudiante.codigoPersona ?? ''}</Typography>
           <Typography variant="body2">Sexo: {estudiante.sexo}</Typography>
           <Typography variant="body2">Correo: {estudiante.correo ?? '—'}</Typography>
           <Typography variant="body2">Teléfono: {estudiante.telefono ?? '—'}</Typography>

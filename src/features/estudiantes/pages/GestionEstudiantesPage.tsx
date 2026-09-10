@@ -85,7 +85,7 @@ export function GestionEstudiantesPage() {
         sx={{ alignItems: { sm: 'center' } }}
       >
         <TextField
-          label="Buscar por nombre o carnet"
+          label="Buscar por nombre, carnet o código"
           value={textoBusqueda}
           onChange={(evento) => setTextoBusqueda(evento.target.value)}
           fullWidth
