@@ -10,6 +10,8 @@ export type EstadoAsistencia = {
   nombre: string
 }
 
+export type FiltroEstadoAsistencia = 'todos' | 'sin-registro' | string
+
 export type AsistenciaFila = {
   idInscripcion: number
   idEstudiante: number

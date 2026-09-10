@@ -1,5 +1,10 @@
 import type { Worksheet } from 'exceljs'
-import type { AsistenciaFila, EstadoAsistencia } from '@/features/asistencia/types'
+import type { AsistenciaFila, EstadoAsistencia, FiltroEstadoAsistencia } from '@/features/asistencia/types'
+import {
+  conteosPorEstado,
+  etiquetaFiltroAsistencia,
+  nombreEstadoAsistencia,
+} from '@/features/asistencia/utils/prepararExportacionAsistencia'
 import type { CursoOfertadoResumen } from '@/features/cursos/types'
 import { descargarBufferExcel, nombreArchivoSeguro } from '@/features/reportes/utils/exportarExcel'
 import { etiquetaTema, fechaCorta } from '@/shared/utils/fechas'
@@ -13,13 +18,6 @@ const COLORES_ESTADO: Record<string, { fondo: string; texto: string }> = {
   Tardanza: { fondo: 'FFFFEB9C', texto: 'FF9C5700' },
   Justificado: { fondo: 'FFBDD7EE', texto: 'FF1F4E79' },
   'Sin registro': { fondo: 'FFF2F2F2', texto: 'FF595959' },
-}
-
-function nombreEstado(idEstado: number | null | undefined, estados: EstadoAsistencia[]): string {
-  if (idEstado == null) {
-    return 'Sin registro'
-  }
-  return estados.find((estado) => estado.idEstadoAsistencia === idEstado)?.nombre ?? 'Sin registro'
 }
 
 function pintarTitulo(hoja: Worksheet, columnas: number) {
@@ -56,6 +54,7 @@ export async function exportarAsistenciaExcel({
   fecha,
   tema,
   curso,
+  filtroEstado = 'todos',
 }: {
   filas: AsistenciaFila[]
   estados: EstadoAsistencia[]
@@ -63,19 +62,21 @@ export async function exportarAsistenciaExcel({
   fecha: string
   tema: string | null
   curso?: Pick<CursoOfertadoResumen, 'asignatura' | 'carrera' | 'grupo' | 'docente'>
+  filtroEstado?: FiltroEstadoAsistencia
 }) {
   const ExcelJS = (await import('exceljs')).default
-  const encabezados = ['Carnet', 'Nombre Completo', 'Estado']
-  const cuerpo = filas.map((fila) => [
-    fila.carnet,
-    fila.nombre,
-    nombreEstado(borrador[fila.idInscripcion] ?? fila.idEstadoAsistencia, estados),
-  ])
-
-  const conteos = new Map<string, number>()
-  for (const [, , estado] of cuerpo) {
-    conteos.set(estado, (conteos.get(estado) ?? 0) + 1)
-  }
+  const esTodos = filtroEstado === 'todos'
+  const etiquetaListado = etiquetaFiltroAsistencia(filtroEstado, estados)
+  const encabezados = esTodos ? ['Carnet', 'Nombre Completo', 'Estado'] : ['Carnet', 'Nombre Completo']
+  const cuerpo = filas.map((fila) => {
+    const estado = nombreEstadoAsistencia(borrador[fila.idInscripcion] ?? fila.idEstadoAsistencia, estados)
+    return esTodos ? [fila.carnet, fila.nombre, estado] : [fila.carnet, fila.nombre]
+  })
+  const conteos = conteosPorEstado(
+    filas.map((fila) =>
+      nombreEstadoAsistencia(borrador[fila.idInscripcion] ?? fila.idEstadoAsistencia, estados),
+    ),
+  )
 
   const libro = new ExcelJS.Workbook()
   libro.creator = 'Gestión Académica'
@@ -100,13 +101,22 @@ export async function exportarAsistenciaExcel({
     ['Docente', curso?.docente ?? ''],
     ['Fecha de sesión', fechaCorta(fecha)],
   ])
-  pintarMeta(hoja, 3, [
-    ['Tema', etiquetaTema(tema)],
-    ['Presentes', conteos.get('Presente') ?? 0],
-    ['Ausentes', conteos.get('Ausente') ?? 0],
-    ['Tardanzas', conteos.get('Tardanza') ?? 0],
-    ['Sin registro', conteos.get('Sin registro') ?? 0],
-  ])
+  pintarMeta(
+    hoja,
+    3,
+    esTodos
+      ? [
+          ['Tema', etiquetaTema(tema)],
+          ['Presentes', conteos.get('Presente') ?? 0],
+          ['Ausentes', conteos.get('Ausente') ?? 0],
+          ['Tardanzas', conteos.get('Tardanza') ?? 0],
+          ['Sin registro', conteos.get('Sin registro') ?? 0],
+        ]
+      : [
+          ['Tema', etiquetaTema(tema)],
+          [etiquetaListado, cuerpo.length],
+        ],
+  )
 
   hoja.addTable({
     name: 'Asistencia',
@@ -128,18 +138,20 @@ export async function exportarAsistenciaExcel({
     celda.alignment = { horizontal: 'center', vertical: 'middle' }
   })
 
-  cuerpo.forEach((fila, indice) => {
-    const estado = String(fila[2])
-    const color = COLORES_ESTADO[estado] ?? COLORES_ESTADO['Sin registro']
-    const celda = hoja.getCell(FILA_TABLA + 1 + indice, 3)
-    celda.alignment = { horizontal: 'center', vertical: 'middle' }
-    celda.font = { name: 'Calibri', size: 11, bold: true, color: { argb: color.texto } }
-    celda.fill = {
-      type: 'pattern',
-      pattern: 'solid',
-      fgColor: { argb: color.fondo },
-    }
-  })
+  if (esTodos) {
+    cuerpo.forEach((fila, indice) => {
+      const estado = String(fila[2])
+      const color = COLORES_ESTADO[estado] ?? COLORES_ESTADO['Sin registro']
+      const celda = hoja.getCell(FILA_TABLA + 1 + indice, 3)
+      celda.alignment = { horizontal: 'center', vertical: 'middle' }
+      celda.font = { name: 'Calibri', size: 11, bold: true, color: { argb: color.texto } }
+      celda.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: color.fondo },
+      }
+    })
+  }
 
   hoja.getColumn(1).width = 14
   let anchoNombre = 'Nombre Completo'.length
@@ -147,9 +159,14 @@ export async function exportarAsistenciaExcel({
     anchoNombre = Math.max(anchoNombre, String(fila[1]).length)
   }
   hoja.getColumn(2).width = Math.min(42, Math.max(28, anchoNombre + 2))
-  hoja.getColumn(3).width = 16
+  if (esTodos) {
+    hoja.getColumn(3).width = 16
+  }
 
-  const partesNombre = ['Asistencia', curso?.asignatura, curso?.grupo, fecha.slice(0, 10)].filter(Boolean)
+  const sufijo = esTodos ? [] : [etiquetaListado]
+  const partesNombre = ['Asistencia', ...sufijo, curso?.asignatura, curso?.grupo, fecha.slice(0, 10)].filter(
+    Boolean,
+  )
   const buffer = await libro.xlsx.writeBuffer()
   descargarBufferExcel(buffer as ArrayBuffer, nombreArchivoSeguro(partesNombre.join('_')))
 }

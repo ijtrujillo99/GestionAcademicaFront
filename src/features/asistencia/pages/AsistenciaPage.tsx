@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
+import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined'
 import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined'
@@ -9,6 +10,7 @@ import FormControl from '@mui/material/FormControl'
 import IconButton from '@mui/material/IconButton'
 import InputAdornment from '@mui/material/InputAdornment'
 import InputLabel from '@mui/material/InputLabel'
+import Menu from '@mui/material/Menu'
 import MenuItem from '@mui/material/MenuItem'
 import Select from '@mui/material/Select'
 import Snackbar from '@mui/material/Snackbar'
@@ -23,8 +25,10 @@ import { EditarTemaDialog } from '@/features/asistencia/components/EditarTemaDia
 import { EstudianteAsistenciaCard } from '@/features/asistencia/components/EstudianteAsistenciaCard'
 import { useAsistencia } from '@/features/asistencia/hooks/useAsistencia'
 import { useGuardarAsistencia } from '@/features/asistencia/hooks/useGuardarAsistencia'
-import type { AsistenciaCambio, ClaseAsistencia } from '@/features/asistencia/types'
+import type { AsistenciaCambio, ClaseAsistencia, EstadoAsistencia, FiltroEstadoAsistencia } from '@/features/asistencia/types'
 import { exportarAsistenciaExcel } from '@/features/asistencia/utils/exportarAsistenciaExcel'
+import { exportarAsistenciaPdf } from '@/features/asistencia/utils/exportarAsistenciaPdf'
+import { coincideFiltroEstado } from '@/features/asistencia/utils/prepararExportacionAsistencia'
 import { useCurso } from '@/features/cursos/hooks/useCursos'
 import { coincideBusqueda } from '@/features/estudiantes/utils/normalizarTexto'
 import { mensajeError } from '@/shared/api/errors'
@@ -32,8 +36,6 @@ import { PAGINA_INICIAL, TAMANO_PAGINA_INICIAL } from '@/shared/api/paged'
 import { ErrorCarga, EstadoCarga } from '@/shared/components/EstadoCarga'
 import { Paginacion } from '@/shared/components/Paginacion'
 import { etiquetaTema, fechaCorta } from '@/shared/utils/fechas'
-
-type FiltroEstado = 'todos' | 'sin-registro' | string
 
 function mapaInicial(data: ClaseAsistencia): Record<number, number | null> {
   const inicial: Record<number, number | null> = {}
@@ -67,7 +69,7 @@ function AsistenciaForm({ cursoId, data }: { cursoId: number; data: ClaseAsisten
   const [aviso, setAviso] = useState<string | null>(null)
   const [editandoTema, setEditandoTema] = useState(false)
   const [consulta, setConsulta] = useState('')
-  const [filtroEstado, setFiltroEstado] = useState<FiltroEstado>('todos')
+  const [filtroEstado, setFiltroEstado] = useState<FiltroEstadoAsistencia>('todos')
   const [page, setPage] = useState(PAGINA_INICIAL)
   const [pageSize, setPageSize] = useState(TAMANO_PAGINA_INICIAL)
   const [exportando, setExportando] = useState(false)
@@ -104,17 +106,21 @@ function AsistenciaForm({ cursoId, data }: { cursoId: number; data: ClaseAsisten
         return false
       }
 
-      const elegido = borrador[fila.idInscripcion] ?? null
-      if (filtroEstado === 'todos') {
-        return true
+      const elegido = borrador[fila.idInscripcion] ?? fila.idEstadoAsistencia ?? null
+      if (!coincideFiltroEstado(elegido, filtroEstado)) {
+        return false
       }
-      if (filtroEstado === 'sin-registro') {
-        return elegido == null
-      }
-      return elegido === Number(filtroEstado)
+      return true
     })
   }, [borrador, consulta, data.filas, filtroEstado])
 
+  const filasExportacion = useMemo(
+    () =>
+      data.filas.filter((fila) =>
+        coincideFiltroEstado(borrador[fila.idInscripcion] ?? fila.idEstadoAsistencia, filtroEstado),
+      ),
+    [borrador, data.filas, filtroEstado],
+  )
   const totalItems = filtrados.length
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize) || 1)
   const paginaSegura = Math.min(page, totalPages)
@@ -125,7 +131,7 @@ function AsistenciaForm({ cursoId, data }: { cursoId: number; data: ClaseAsisten
     setPage(PAGINA_INICIAL)
   }
 
-  function cambiarFiltro(valor: FiltroEstado) {
+  function cambiarFiltro(valor: FiltroEstadoAsistencia) {
     setFiltroEstado(valor)
     setPage(PAGINA_INICIAL)
   }
@@ -165,20 +171,26 @@ function AsistenciaForm({ cursoId, data }: { cursoId: number; data: ClaseAsisten
     }))
   }
 
-  async function exportar() {
-    if (filtrados.length === 0) {
+  async function exportar(formato: 'excel' | 'pdf') {
+    if (filasExportacion.length === 0) {
       return
     }
     setExportando(true)
     try {
-      await exportarAsistenciaExcel({
-        filas: filtrados,
+      const args = {
+        filas: filasExportacion,
         estados: data.estados,
         borrador,
         fecha: data.fecha,
         tema: data.tema,
         curso,
-      })
+        filtroEstado,
+      }
+      if (formato === 'pdf') {
+        await exportarAsistenciaPdf(args)
+      } else {
+        await exportarAsistenciaExcel(args)
+      }
     } finally {
       setExportando(false)
     }
@@ -204,7 +216,13 @@ function AsistenciaForm({ cursoId, data }: { cursoId: number; data: ClaseAsisten
       </Box>
 
       {esMovil ? (
-        <>
+        <Stack spacing={2}>
+          <FiltroEstadoAsistenciaSelect
+            value={filtroEstado}
+            estados={data.estados}
+            onChange={cambiarFiltro}
+            fullWidth
+          />
           <AccionesMasivasAsistencia
             idPresente={idPresente}
             idAusente={idAusente}
@@ -213,25 +231,28 @@ function AsistenciaForm({ cursoId, data }: { cursoId: number; data: ClaseAsisten
             onMarcarAusentes={marcarSinRegistroAusentes}
             extra={
               <BotonExportarAsistencia
-                disabled={filtrados.length === 0 || exportando}
+                disabled={filasExportacion.length === 0 || exportando}
                 exportando={exportando}
-                onClick={() => void exportar()}
+                onExportar={(formato) => void exportar(formato)}
               />
             }
-            mb={2}
           />
-          <Stack spacing={1.5}>
-            {data.filas.map((fila) => (
-              <EstudianteAsistenciaCard
-                key={fila.idInscripcion}
-                fila={fila}
-                estados={data.estados}
-                seleccionado={borrador[fila.idInscripcion] ?? null}
-                onSeleccionar={(idEstado) => seleccionar(fila.idInscripcion, idEstado)}
-              />
-            ))}
-          </Stack>
-        </>
+          {filtrados.length === 0 ? (
+            <Typography color="text.secondary">No hay estudiantes que coincidan.</Typography>
+          ) : (
+            <Stack spacing={1.5}>
+              {filtrados.map((fila) => (
+                <EstudianteAsistenciaCard
+                  key={fila.idInscripcion}
+                  fila={fila}
+                  estados={data.estados}
+                  seleccionado={borrador[fila.idInscripcion] ?? null}
+                  onSeleccionar={(idEstado) => seleccionar(fila.idInscripcion, idEstado)}
+                />
+              ))}
+            </Stack>
+          )}
+        </Stack>
       ) : (
         <Stack spacing={2}>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ alignItems: { sm: 'center' } }}>
@@ -251,23 +272,11 @@ function AsistenciaForm({ cursoId, data }: { cursoId: number; data: ClaseAsisten
                 },
               }}
             />
-            <FormControl size="small" sx={{ minWidth: 180, flexShrink: 0 }}>
-              <InputLabel id="filtro-estado-asistencia">Estado</InputLabel>
-              <Select
-                labelId="filtro-estado-asistencia"
-                label="Estado"
-                value={filtroEstado}
-                onChange={(evento) => cambiarFiltro(evento.target.value)}
-              >
-                <MenuItem value="todos">Todos</MenuItem>
-                <MenuItem value="sin-registro">Sin registro</MenuItem>
-                {data.estados.map((estado) => (
-                  <MenuItem key={estado.idEstadoAsistencia} value={String(estado.idEstadoAsistencia)}>
-                    {estado.nombre}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
+            <FiltroEstadoAsistenciaSelect
+              value={filtroEstado}
+              estados={data.estados}
+              onChange={cambiarFiltro}
+            />
           </Stack>
 
           <Typography variant="caption" color="text.secondary">
@@ -284,9 +293,9 @@ function AsistenciaForm({ cursoId, data }: { cursoId: number; data: ClaseAsisten
             onMarcarAusentes={marcarSinRegistroAusentes}
             extra={
               <BotonExportarAsistencia
-                disabled={filtrados.length === 0 || exportando}
+                disabled={filasExportacion.length === 0 || exportando}
                 exportando={exportando}
-                onClick={() => void exportar()}
+                onExportar={(formato) => void exportar(formato)}
               />
             }
           />
@@ -377,24 +386,79 @@ function AsistenciaForm({ cursoId, data }: { cursoId: number; data: ClaseAsisten
   )
 }
 
+function FiltroEstadoAsistenciaSelect({
+  value,
+  estados,
+  onChange,
+  fullWidth,
+}: {
+  value: FiltroEstadoAsistencia
+  estados: EstadoAsistencia[]
+  onChange: (valor: FiltroEstadoAsistencia) => void
+  fullWidth?: boolean
+}) {
+  return (
+    <FormControl size="small" sx={{ minWidth: 180, flexShrink: 0 }} fullWidth={fullWidth}>
+      <InputLabel id="filtro-estado-asistencia">Estado</InputLabel>
+      <Select
+        labelId="filtro-estado-asistencia"
+        label="Estado"
+        value={value}
+        onChange={(evento) => onChange(evento.target.value)}
+      >
+        <MenuItem value="todos">Todos</MenuItem>
+        <MenuItem value="sin-registro">Sin registro</MenuItem>
+        {estados.map((estado) => (
+          <MenuItem key={estado.idEstadoAsistencia} value={String(estado.idEstadoAsistencia)}>
+            {estado.nombre}
+          </MenuItem>
+        ))}
+      </Select>
+    </FormControl>
+  )
+}
+
 function BotonExportarAsistencia({
   disabled,
   exportando,
-  onClick,
+  onExportar,
 }: {
   disabled: boolean
   exportando: boolean
-  onClick: () => void
+  onExportar: (formato: 'excel' | 'pdf') => void
 }) {
+  const [ancla, setAncla] = useState<HTMLElement | null>(null)
+
   return (
-    <Button
-      variant="outlined"
-      startIcon={<FileDownloadOutlinedIcon />}
-      disabled={disabled}
-      onClick={onClick}
-    >
-      {exportando ? 'Exportando…' : 'Exportar a Excel'}
-    </Button>
+    <>
+      <Button
+        variant="outlined"
+        startIcon={<FileDownloadOutlinedIcon />}
+        endIcon={<ArrowDropDownIcon />}
+        disabled={disabled}
+        onClick={(evento) => setAncla(evento.currentTarget)}
+      >
+        {exportando ? 'Exportando…' : 'Exportar'}
+      </Button>
+      <Menu anchorEl={ancla} open={ancla !== null} onClose={() => setAncla(null)}>
+        <MenuItem
+          onClick={() => {
+            setAncla(null)
+            onExportar('excel')
+          }}
+        >
+          Excel
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setAncla(null)
+            onExportar('pdf')
+          }}
+        >
+          PDF
+        </MenuItem>
+      </Menu>
+    </>
   )
 }
 
