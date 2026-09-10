@@ -1,13 +1,18 @@
+import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined'
+import Button from '@mui/material/Button'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import { useTheme } from '@mui/material/styles'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { DataGrid, type GridColDef } from '@mui/x-data-grid'
+import { useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
+import { useCurso } from '@/features/cursos/hooks/useCursos'
 import { EncabezadoReporte } from '@/features/reportes/components/EncabezadoReporte'
 import { FiltroFechaReporte } from '@/features/reportes/components/FiltroFechaReporte'
 import { useReporteAsistenciaSesion } from '@/features/reportes/hooks/useReportes'
 import type { ReporteAsistenciaSesionFila, ReporteAsistenciaSexoFila } from '@/features/reportes/types'
+import { exportarAsistenciaSesionExcel } from '@/features/reportes/utils/exportarAsistenciaSesion'
 import { etiquetaPorcentaje, filtrosDesdeUrl } from '@/features/reportes/utils/presentacion'
 import { ErrorCarga, EstadoCarga } from '@/shared/components/EstadoCarga'
 import { FilaCompacta, ListaCompacta } from '@/shared/components/presentacion/ListaCompacta'
@@ -65,8 +70,28 @@ export function ReporteAsistenciaSesionPage() {
   const [searchParams] = useSearchParams()
   const filtros = filtrosDesdeUrl(searchParams)
   const { data, isPending, isError, error } = useReporteAsistenciaSesion(idCurso, filtros)
+  const { curso } = useCurso(idCurso)
   const theme = useTheme()
   const esMovil = useMediaQuery(theme.breakpoints.down('sm'))
+  const [exportando, setExportando] = useState(false)
+  const hayFilas = (data?.sesiones.length ?? 0) > 0 || (data?.porSexo.length ?? 0) > 0
+
+  async function exportar() {
+    if (!data || !hayFilas) {
+      return
+    }
+    setExportando(true)
+    try {
+      await exportarAsistenciaSesionExcel({
+        sesiones: data.sesiones,
+        porSexo: data.porSexo,
+        curso,
+        filtros,
+      })
+    } finally {
+      setExportando(false)
+    }
+  }
 
   return (
     <Stack spacing={2}>
@@ -74,6 +99,16 @@ export function ReporteAsistenciaSesionPage() {
         cursoId={idCurso}
         titulo="Asistencia por sesión"
         descripcion="Resumen de asistencia de cada clase y distribución por sexo."
+        acciones={
+          <Button
+            variant="outlined"
+            startIcon={<FileDownloadOutlinedIcon />}
+            onClick={() => void exportar()}
+            disabled={!hayFilas || exportando}
+          >
+            {exportando ? 'Exportando…' : 'Exportar a Excel'}
+          </Button>
+        }
         extra={<FiltroFechaReporte />}
       />
       {isPending ? <EstadoCarga etiqueta="Cargando reporte…" /> : null}
