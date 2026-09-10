@@ -1,5 +1,8 @@
+import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown'
 import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined'
 import Button from '@mui/material/Button'
+import Menu from '@mui/material/Menu'
+import MenuItem from '@mui/material/MenuItem'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import { useTheme } from '@mui/material/styles'
@@ -13,6 +16,7 @@ import { FiltroFechaReporte } from '@/features/reportes/components/FiltroFechaRe
 import { useReporteAsistenciaSesion } from '@/features/reportes/hooks/useReportes'
 import type { ReporteAsistenciaSesionFila, ReporteAsistenciaSexoFila } from '@/features/reportes/types'
 import { exportarAsistenciaSesionExcel } from '@/features/reportes/utils/exportarAsistenciaSesion'
+import { exportarAsistenciaSesionPdf } from '@/features/reportes/utils/exportarAsistenciaSesionPdf'
 import { etiquetaPorcentaje, filtrosDesdeUrl } from '@/features/reportes/utils/presentacion'
 import { ErrorCarga, EstadoCarga } from '@/shared/components/EstadoCarga'
 import { FilaCompacta, ListaCompacta } from '@/shared/components/presentacion/ListaCompacta'
@@ -76,18 +80,23 @@ export function ReporteAsistenciaSesionPage() {
   const [exportando, setExportando] = useState(false)
   const hayFilas = (data?.sesiones.length ?? 0) > 0 || (data?.porSexo.length ?? 0) > 0
 
-  async function exportar() {
+  async function exportar(formato: 'excel' | 'pdf') {
     if (!data || !hayFilas) {
       return
     }
     setExportando(true)
     try {
-      await exportarAsistenciaSesionExcel({
+      const args = {
         sesiones: data.sesiones,
         porSexo: data.porSexo,
         curso,
         filtros,
-      })
+      }
+      if (formato === 'pdf') {
+        await exportarAsistenciaSesionPdf(args)
+      } else {
+        await exportarAsistenciaSesionExcel(args)
+      }
     } finally {
       setExportando(false)
     }
@@ -100,14 +109,11 @@ export function ReporteAsistenciaSesionPage() {
         titulo="Asistencia por sesión"
         descripcion="Resumen de asistencia de cada clase y distribución por sexo."
         acciones={
-          <Button
-            variant="outlined"
-            startIcon={<FileDownloadOutlinedIcon />}
-            onClick={() => void exportar()}
+          <BotonExportarReporte
             disabled={!hayFilas || exportando}
-          >
-            {exportando ? 'Exportando…' : 'Exportar a Excel'}
-          </Button>
+            exportando={exportando}
+            onExportar={(formato) => void exportar(formato)}
+          />
         }
         extra={<FiltroFechaReporte />}
       />
@@ -169,5 +175,49 @@ export function ReporteAsistenciaSesionPage() {
         </>
       ) : null}
     </Stack>
+  )
+}
+
+function BotonExportarReporte({
+  disabled,
+  exportando,
+  onExportar,
+}: {
+  disabled: boolean
+  exportando: boolean
+  onExportar: (formato: 'excel' | 'pdf') => void
+}) {
+  const [ancla, setAncla] = useState<HTMLElement | null>(null)
+
+  return (
+    <>
+      <Button
+        variant="outlined"
+        startIcon={<FileDownloadOutlinedIcon />}
+        endIcon={<ArrowDropDownIcon />}
+        disabled={disabled}
+        onClick={(evento) => setAncla(evento.currentTarget)}
+      >
+        {exportando ? 'Exportando…' : 'Exportar'}
+      </Button>
+      <Menu anchorEl={ancla} open={ancla !== null} onClose={() => setAncla(null)}>
+        <MenuItem
+          onClick={() => {
+            setAncla(null)
+            onExportar('excel')
+          }}
+        >
+          Excel
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setAncla(null)
+            onExportar('pdf')
+          }}
+        >
+          PDF
+        </MenuItem>
+      </Menu>
+    </>
   )
 }
