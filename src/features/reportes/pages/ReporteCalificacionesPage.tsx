@@ -1,8 +1,11 @@
+import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown'
 import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined'
 import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import InputAdornment from '@mui/material/InputAdornment'
+import Menu from '@mui/material/Menu'
+import MenuItem from '@mui/material/MenuItem'
 import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
@@ -16,6 +19,7 @@ import { EncabezadoReporte } from '@/features/reportes/components/EncabezadoRepo
 import { useReporteCalificaciones } from '@/features/reportes/hooks/useReportes'
 import type { ReporteCalificacionesFila } from '@/features/reportes/types'
 import { exportarCalificacionesExcel } from '@/features/reportes/utils/exportarCalificaciones'
+import { exportarCalificacionesPdf } from '@/features/reportes/utils/exportarCalificacionesPdf'
 import {
   clavesEvaluacion,
   esRetiradaSinNotasReales,
@@ -64,13 +68,17 @@ export function ReporteCalificacionesPage() {
     setPage(PAGINA_INICIAL)
   }
 
-  async function exportar() {
+  async function exportar(formato: 'excel' | 'pdf') {
     if (!data?.length) {
       return
     }
     setExportando(true)
     try {
-      await exportarCalificacionesExcel(data, curso)
+      if (formato === 'pdf') {
+        await exportarCalificacionesPdf(data, curso)
+      } else {
+        await exportarCalificacionesExcel(data, curso)
+      }
     } finally {
       setExportando(false)
     }
@@ -113,14 +121,11 @@ export function ReporteCalificacionesPage() {
         titulo="Calificaciones"
         descripcion="Matriz de evaluaciones y acumulados. Los valores vienen de la API."
         acciones={
-          <Button
-            variant="outlined"
-            startIcon={<FileDownloadOutlinedIcon />}
-            onClick={() => void exportar()}
+          <BotonExportarCalificaciones
             disabled={!hayFilas || exportando}
-          >
-            {exportando ? 'Exportando…' : 'Exportar a Excel'}
-          </Button>
+            exportando={exportando}
+            onExportar={(formato) => void exportar(formato)}
+          />
         }
       />
 
@@ -222,5 +227,49 @@ export function ReporteCalificacionesPage() {
         </Stack>
       ) : null}
     </Stack>
+  )
+}
+
+function BotonExportarCalificaciones({
+  disabled,
+  exportando,
+  onExportar,
+}: {
+  disabled: boolean
+  exportando: boolean
+  onExportar: (formato: 'excel' | 'pdf') => void
+}) {
+  const [ancla, setAncla] = useState<HTMLElement | null>(null)
+
+  return (
+    <>
+      <Button
+        variant="outlined"
+        startIcon={<FileDownloadOutlinedIcon />}
+        endIcon={<ArrowDropDownIcon />}
+        disabled={disabled}
+        onClick={(evento) => setAncla(evento.currentTarget)}
+      >
+        {exportando ? 'Exportando…' : 'Exportar'}
+      </Button>
+      <Menu anchorEl={ancla} open={ancla !== null} onClose={() => setAncla(null)}>
+        <MenuItem
+          onClick={() => {
+            setAncla(null)
+            onExportar('excel')
+          }}
+        >
+          Excel
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setAncla(null)
+            onExportar('pdf')
+          }}
+        >
+          PDF
+        </MenuItem>
+      </Menu>
+    </>
   )
 }

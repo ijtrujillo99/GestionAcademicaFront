@@ -60,6 +60,22 @@ export function clavesEvaluacion(filas: Record<string, string | number>[]): stri
   return orden
 }
 
+function celdaPendiente(valor: string | number | undefined): boolean {
+  if (valor === undefined || valor === '') {
+    return true
+  }
+  if (typeof valor === 'string') {
+    const texto = valor.trim().toLowerCase()
+    return texto === '' || texto === 'sin evaluar'
+  }
+  return false
+}
+
+/** Columnas con al menos una nota cargada. Excluye las que siguen en "sin evaluar". */
+export function clavesEvaluacionEvaluadas(filas: Record<string, string | number>[]): string[] {
+  return clavesEvaluacion(filas).filter((clave) => filas.some((fila) => !celdaPendiente(fila[clave])))
+}
+
 function celdaSinNotaReal(valor: string | number | undefined): boolean {
   if (valor === undefined || valor === '') {
     return true
