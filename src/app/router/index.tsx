@@ -28,6 +28,7 @@ import { ReportesPage } from '@/features/reportes/pages/ReportesPage'
 import { ReporteAsistenciaEstudiantePage } from '@/features/reportes/pages/ReporteAsistenciaEstudiantePage'
 import { ReporteAsistenciaSemanalPage } from '@/features/reportes/pages/ReporteAsistenciaSemanalPage'
 import { ReporteAsistenciaSesionPage } from '@/features/reportes/pages/ReporteAsistenciaSesionPage'
+import { ReporteAcumuladoNotasPage } from '@/features/reportes/pages/ReporteAcumuladoNotasPage'
 import { ReporteCalificacionesPage } from '@/features/reportes/pages/ReporteCalificacionesPage'
 import { ReporteSituacionAcademicaPage } from '@/features/reportes/pages/ReporteSituacionAcademicaPage'
 
@@ -54,6 +55,7 @@ export const router = createBrowserRouter([
           { path: 'reportes/asistencia-sesion', element: <ReporteAsistenciaSesionPage /> },
           { path: 'reportes/asistencia-semanal', element: <ReporteAsistenciaSemanalPage /> },
           { path: 'reportes/calificaciones', element: <ReporteCalificacionesPage /> },
+          { path: 'reportes/acumulado-notas', element: <ReporteAcumuladoNotasPage /> },
           { path: 'reportes/situacion-academica', element: <ReporteSituacionAcademicaPage /> },
         ],
       },

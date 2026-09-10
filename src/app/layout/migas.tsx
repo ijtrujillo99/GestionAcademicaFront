@@ -74,6 +74,7 @@ function migasDeRuta(pathname: string, etiquetas: EtiquetasMiga): Miga[] {
         'asistencia-sesion': 'Asistencia por sesión',
         'asistencia-semanal': 'Asistencia semanal',
         calificaciones: 'Calificaciones',
+        'acumulado-notas': 'Acumulado de notas',
         'situacion-academica': 'Situación académica',
       }
       const clave = pathname.split('/reportes/')[1] ?? ''

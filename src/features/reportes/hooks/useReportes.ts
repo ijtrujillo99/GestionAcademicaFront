@@ -3,8 +3,10 @@ import { obtenerReporteAsistenciaEstudiante } from '@/features/reportes/api/asis
 import { obtenerReporteAsistenciaSemanal } from '@/features/reportes/api/asistenciaSemanal'
 import { obtenerReporteAsistenciaSesion } from '@/features/reportes/api/asistenciaSesion'
 import { obtenerReporteCalificaciones } from '@/features/reportes/api/calificaciones'
+import { obtenerReporteAcumuladoNotas } from '@/features/reportes/api/acumuladoNotas'
 import { obtenerReporteSituacionAcademica } from '@/features/reportes/api/situacionAcademica'
-import type { FiltroFechasReporte } from '@/features/reportes/types'
+import type { FiltroAcumuladoNotas, FiltroFechasReporte } from '@/features/reportes/types'
+import { hayInclusionAcumulado } from '@/features/reportes/utils/presentacion'
 import { clavesConsulta } from '@/shared/api/queryKeys'
 
 function fechas(filtros?: FiltroFechasReporte) {
@@ -43,6 +45,20 @@ export function useReporteCalificaciones(cursoId: number) {
     queryKey: clavesConsulta.reporteCalificaciones(cursoId),
     queryFn: () => obtenerReporteCalificaciones(cursoId),
     enabled: Number.isFinite(cursoId) && cursoId > 0,
+  })
+}
+
+export function useReporteAcumuladoNotas(cursoId: number, filtros: FiltroAcumuladoNotas) {
+  return useQuery({
+    queryKey: clavesConsulta.reporteAcumuladoNotas(
+      cursoId,
+      filtros.incluirAcumuladoParcialI,
+      filtros.incluirExamenParcialI,
+      filtros.incluirAcumuladoParcialII,
+      filtros.incluirExamenParcialII,
+    ),
+    queryFn: () => obtenerReporteAcumuladoNotas(cursoId, filtros),
+    enabled: Number.isFinite(cursoId) && cursoId > 0 && hayInclusionAcumulado(filtros),
   })
 }
 

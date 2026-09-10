@@ -67,6 +67,40 @@ export type ReporteCalificacionesFila = {
   [key: string]: string | number
 }
 
+export type FiltroAcumuladoNotas = {
+  incluirAcumuladoParcialI: boolean
+  incluirExamenParcialI: boolean
+  incluirAcumuladoParcialII: boolean
+  incluirExamenParcialII: boolean
+}
+
+export const FILTRO_ACUMULADO_NOTAS_INICIAL: FiltroAcumuladoNotas = {
+  incluirAcumuladoParcialI: true,
+  incluirExamenParcialI: false,
+  incluirAcumuladoParcialII: false,
+  incluirExamenParcialII: false,
+}
+
+export type EncabezadoAcumuladoNotas = {
+  AreaConocimiento: string
+  Carrera: string
+  Curso: string
+  Grupo: string
+  Docente: string
+  CantEstudiantes: number
+}
+
+export type ReporteAcumuladoNotasFila = {
+  CodigoSingu: string
+  Nombre: string
+  Notas: number
+}
+
+export type ReporteAcumuladoNotas = {
+  encabezado: EncabezadoAcumuladoNotas
+  filas: ReporteAcumuladoNotasFila[]
+}
+
 export type ReporteSituacionAcademica = {
   IdEstudiante: number
   Carnet: string

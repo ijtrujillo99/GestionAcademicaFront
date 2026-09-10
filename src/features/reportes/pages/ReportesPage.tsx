@@ -26,6 +26,11 @@ const reportes = [
     detalle: 'Matriz de evaluaciones y acumulados.',
   },
   {
+    to: 'acumulado-notas',
+    titulo: 'Acumulado de notas',
+    detalle: 'Suma de notas según acumulado y/o examen de cada parcial.',
+  },
+  {
     to: 'situacion-academica',
     titulo: 'Situación académica',
     detalle: 'Nota final, pendientes y resultado académico.',

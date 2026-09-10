@@ -33,4 +33,21 @@ export const clavesConsulta = {
     ['cursos', cursoId, 'reportes', 'asistencia', 'sesion', fechaDesde, fechaHasta] as const,
   reporteAsistenciaSemanal: (cursoId: number, fechaDesde = '', fechaHasta = '') =>
     ['cursos', cursoId, 'reportes', 'asistencia', 'semanal', fechaDesde, fechaHasta] as const,
+  reporteAcumuladoNotas: (
+    cursoId: number,
+    incluirAcumuladoParcialI: boolean,
+    incluirExamenParcialI: boolean,
+    incluirAcumuladoParcialII: boolean,
+    incluirExamenParcialII: boolean,
+  ) =>
+    [
+      'cursos',
+      cursoId,
+      'reportes',
+      'acumulado-notas',
+      incluirAcumuladoParcialI,
+      incluirExamenParcialI,
+      incluirAcumuladoParcialII,
+      incluirExamenParcialII,
+    ] as const,
 }

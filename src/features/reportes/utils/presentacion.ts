@@ -1,4 +1,9 @@
-import type { FiltroFechasReporte, ReporteCalificacionesFila } from '@/features/reportes/types'
+import type {
+  FiltroAcumuladoNotas,
+  FiltroFechasReporte,
+  ReporteCalificacionesFila,
+} from '@/features/reportes/types'
+import { FILTRO_ACUMULADO_NOTAS_INICIAL } from '@/features/reportes/types'
 
 const CLAVES_FIJAS_CALIFICACIONES = new Set([
   'Carnet',
@@ -26,6 +31,56 @@ export function filtrosDesdeUrl(searchParams: URLSearchParams) {
     fechaDesde: searchParams.get('fechaDesde') || undefined,
     fechaHasta: searchParams.get('fechaHasta') || undefined,
   }
+}
+
+function boolDesdeUrl(searchParams: URLSearchParams, clave: keyof FiltroAcumuladoNotas): boolean {
+  const valor = searchParams.get(clave)
+  if (valor === 'true') {
+    return true
+  }
+  if (valor === 'false') {
+    return false
+  }
+  return FILTRO_ACUMULADO_NOTAS_INICIAL[clave]
+}
+
+export function filtrosAcumuladoDesdeUrl(searchParams: URLSearchParams): FiltroAcumuladoNotas {
+  return {
+    incluirAcumuladoParcialI: boolDesdeUrl(searchParams, 'incluirAcumuladoParcialI'),
+    incluirExamenParcialI: boolDesdeUrl(searchParams, 'incluirExamenParcialI'),
+    incluirAcumuladoParcialII: boolDesdeUrl(searchParams, 'incluirAcumuladoParcialII'),
+    incluirExamenParcialII: boolDesdeUrl(searchParams, 'incluirExamenParcialII'),
+  }
+}
+
+export function hayInclusionAcumulado(filtros: FiltroAcumuladoNotas): boolean {
+  return (
+    filtros.incluirAcumuladoParcialI ||
+    filtros.incluirExamenParcialI ||
+    filtros.incluirAcumuladoParcialII ||
+    filtros.incluirExamenParcialII
+  )
+}
+
+export function etiquetaInclusionAcumulado(filtros: FiltroAcumuladoNotas): string {
+  const partes: string[] = []
+  if (filtros.incluirAcumuladoParcialI) {
+    partes.push('Acumulado P.I')
+  }
+  if (filtros.incluirExamenParcialI) {
+    partes.push('Examen P.I')
+  }
+  if (filtros.incluirAcumuladoParcialII) {
+    partes.push('Acumulado P.II')
+  }
+  if (filtros.incluirExamenParcialII) {
+    partes.push('Examen P.II')
+  }
+  return partes.join(' + ') || 'Sin inclusión'
+}
+
+export function etiquetaNota(valor: number): string {
+  return Number.isFinite(valor) ? valor.toFixed(2) : '0.00'
 }
 
 export function etiquetaPorcentaje(valor: number): string {
