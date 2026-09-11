@@ -11,7 +11,7 @@ import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { useTheme } from '@mui/material/styles'
 import useMediaQuery from '@mui/material/useMediaQuery'
-import { DataGrid, type GridColDef } from '@mui/x-data-grid'
+import { DataGrid, type GridColDef, type GridColumnVisibilityModel } from '@mui/x-data-grid'
 import { useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useCurso } from '@/features/cursos/hooks/useCursos'
@@ -42,6 +42,7 @@ export function ReporteCalificacionesPage() {
   const [consulta, setConsulta] = useState('')
   const [page, setPage] = useState(PAGINA_INICIAL)
   const [pageSize, setPageSize] = useState(TAMANO_PAGINA_INICIAL)
+  const [visibilidadColumnas, setVisibilidadColumnas] = useState<GridColumnVisibilityModel>({})
   const dinamicas = useMemo(() => clavesEvaluacion(data ?? []), [data])
   const hayFilas = (data?.length ?? 0) > 0
   const visiblesEnGrilla = useMemo(
@@ -69,15 +70,15 @@ export function ReporteCalificacionesPage() {
   }
 
   async function exportar(formato: 'excel' | 'pdf') {
-    if (!data?.length) {
+    if (!data?.length || columnasExportar.length === 0) {
       return
     }
     setExportando(true)
     try {
       if (formato === 'pdf') {
-        await exportarCalificacionesPdf(data, curso)
+        await exportarCalificacionesPdf(data, curso, columnasExportar)
       } else {
-        await exportarCalificacionesExcel(data, curso)
+        await exportarCalificacionesExcel(data, curso, columnasExportar)
       }
     } finally {
       setExportando(false)
@@ -114,6 +115,17 @@ export function ReporteCalificacionesPage() {
     ]
   }, [dinamicas])
 
+  const columnasExportar = useMemo(
+    () =>
+      columnas
+        .filter((columna) => visibilidadColumnas[columna.field] !== false)
+        .map((columna) => ({
+          field: columna.field,
+          headerName: columna.headerName ?? columna.field,
+        })),
+    [columnas, visibilidadColumnas],
+  )
+
   return (
     <Stack spacing={2}>
       <EncabezadoReporte
@@ -122,7 +134,7 @@ export function ReporteCalificacionesPage() {
         descripcion="Matriz de evaluaciones y acumulados. Los valores vienen de la API."
         acciones={
           <BotonExportarCalificaciones
-            disabled={!hayFilas || exportando}
+            disabled={!hayFilas || exportando || columnasExportar.length === 0}
             exportando={exportando}
             onExportar={(formato) => void exportar(formato)}
           />
@@ -190,6 +202,8 @@ export function ReporteCalificacionesPage() {
                     autoHeight
                     disableRowSelectionOnClick
                     hideFooter
+                    columnVisibilityModel={visibilidadColumnas}
+                    onColumnVisibilityModelChange={setVisibilidadColumnas}
                     pageSizeOptions={[...TAMANOS_PAGINA]}
                     paginationModel={{ page: paginaSegura - 1, pageSize }}
                     onPaginationModelChange={(modelo) => {

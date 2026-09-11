@@ -2,6 +2,7 @@ import type { jsPDF } from 'jspdf'
 import type { CursoOfertadoResumen } from '@/features/cursos/types'
 import type { ReporteCalificacionesFila } from '@/features/reportes/types'
 import { nombreArchivoSeguro } from '@/features/reportes/utils/exportarExcel'
+import type { ColumnaCalificacionExportar } from '@/features/reportes/utils/exportarCalificaciones'
 import {
   clavesEvaluacion,
   clavesEvaluacionEvaluadas,
@@ -36,16 +37,38 @@ function esCero(valor: string | number): boolean {
   return valor === 0 || valor === '0'
 }
 
+function valorPdf(fila: ReporteCalificacionesFila, field: string): string | number {
+  if (field === 'Carnet') {
+    return fila.Carnet
+  }
+  if (field === 'Nombre Completo') {
+    return String(fila['Nombre Completo'])
+  }
+  if (field === 'AcumuladoTotal') {
+    return fila.AcumuladoTotal
+  }
+  return etiquetaCeldaEvaluacion(fila[field])
+}
+
 export async function exportarCalificacionesPdf(
   filas: ReporteCalificacionesFila[],
   curso?: Pick<CursoOfertadoResumen, 'asignatura' | 'carrera' | 'grupo' | 'docente'>,
+  columnas?: ColumnaCalificacionExportar[],
 ) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')])
 
   const dinamicas = clavesEvaluacion(filas)
-  const evaluadas = clavesEvaluacionEvaluadas(filas)
-  const visibles = filas.filter((fila) => !esRetiradaSinNotasReales(fila, dinamicas))
-  const indiceAcumulado = 3 + evaluadas.length
+  const visibles =
+    columnas && columnas.length > 0
+      ? columnas
+      : [
+          { field: 'Carnet', headerName: 'Carnet' },
+          { field: 'Nombre Completo', headerName: 'Nombre Completo' },
+          ...clavesEvaluacionEvaluadas(filas).map((field) => ({ field, headerName: field })),
+          { field: 'AcumuladoTotal', headerName: 'Acumulado' },
+        ]
+  const estudiantes = filas.filter((fila) => !esRetiradaSinNotasReales(fila, dinamicas))
+  const indiceAcumulado = visibles.findIndex((columna) => columna.field === 'AcumuladoTotal')
 
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
   const anchoPagina = doc.internal.pageSize.getWidth()
@@ -82,23 +105,32 @@ export async function exportarCalificacionesPdf(
       anchoValor,
     ) + 2
 
-  if (visibles.length === 0) {
+  if (estudiantes.length === 0) {
     doc.setFont('helvetica', 'italic')
     doc.setFontSize(9)
     doc.setTextColor(...AZUL_OSCURO)
     doc.text('No hay calificaciones para este curso.', MARGEN, y + 6)
   } else {
+    const estilosColumna: Record<number, { cellWidth?: number; halign?: 'left' | 'center'; fontStyle?: 'bold' }> = {}
+    visibles.forEach((columna, indice) => {
+      if (columna.field === 'Carnet') {
+        estilosColumna[indice] = { cellWidth: 26, halign: 'center' }
+        return
+      }
+      if (columna.field === 'Nombre Completo') {
+        estilosColumna[indice] = { cellWidth: 58, halign: 'left' }
+        return
+      }
+      if (columna.field === 'AcumuladoTotal') {
+        estilosColumna[indice] = { cellWidth: 20, halign: 'center', fontStyle: 'bold' }
+      }
+    })
+
     autoTable(doc, {
       startY: y,
       margin: { left: MARGEN, right: MARGEN, bottom: 14 },
-      head: [['#', 'Carnet', 'Nombre Completo', ...evaluadas, 'Acumulado']],
-      body: visibles.map((fila, indice) => [
-        indice + 1,
-        fila.Carnet,
-        String(fila['Nombre Completo']),
-        ...evaluadas.map((clave) => etiquetaCeldaEvaluacion(fila[clave])),
-        fila.AcumuladoTotal,
-      ]),
+      head: [visibles.map((columna) => columna.headerName)],
+      body: estudiantes.map((fila) => visibles.map((columna) => valorPdf(fila, columna.field))),
       styles: {
         font: 'helvetica',
         fontSize: 7,
@@ -116,18 +148,14 @@ export async function exportarCalificacionesPdf(
         valign: 'middle',
       },
       alternateRowStyles: { fillColor: [245, 247, 248] },
-      columnStyles: {
-        0: { cellWidth: 10, halign: 'center' },
-        1: { cellWidth: 26, halign: 'center' },
-        2: { cellWidth: 58, halign: 'left' },
-        [indiceAcumulado]: { cellWidth: 20, halign: 'center', fontStyle: 'bold' },
-      },
+      columnStyles: estilosColumna,
       didParseCell: (data) => {
         if (data.section !== 'body') {
           return
         }
-        const esEvaluacion = data.column.index > 2 && data.column.index < indiceAcumulado
-        if (esEvaluacion) {
+        const campo = visibles[data.column.index]?.field ?? ''
+        const esNota = campo !== 'Carnet' && campo !== 'Nombre Completo'
+        if (esNota) {
           data.cell.styles.halign = 'center'
           if (esCero(String(data.cell.raw ?? ''))) {
             data.cell.styles.fillColor = [180, 35, 24]
@@ -148,9 +176,7 @@ export async function exportarCalificacionesPdf(
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(8)
     doc.setTextColor(...TEXTO_SECUNDARIO)
-    const pie = ['Gestión Académica', curso?.asignatura, curso?.grupo, 'Solo evaluaciones ya calificadas']
-      .filter(Boolean)
-      .join(' · ')
+    const pie = ['Gestión Académica', curso?.asignatura, curso?.grupo].filter(Boolean).join(' · ')
     doc.text(pie, MARGEN, altoPagina - 7)
     doc.text(`${pagina} / ${paginas}`, anchoPagina - MARGEN, altoPagina - 7, { align: 'right' })
   }

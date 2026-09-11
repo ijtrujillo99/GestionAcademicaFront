@@ -50,10 +50,10 @@ function letraColumna(indice: number): string {
   return letra
 }
 
-function anchoNombre(filas: Celda[][]): number {
+function anchoNombre(filas: Celda[][], indice = 1): number {
   let maximo = 'Nombre Completo'.length
   for (const fila of filas) {
-    maximo = Math.max(maximo, String(fila[1] ?? '').length)
+    maximo = Math.max(maximo, String(fila[indice] ?? '').length)
   }
   return Math.min(42, Math.max(28, maximo + 2))
 }
@@ -74,23 +74,51 @@ function descargarBuffer(buffer: ArrayBuffer, nombreArchivo: string) {
   URL.revokeObjectURL(url)
 }
 
+export type ColumnaCalificacionExportar = {
+  field: string
+  headerName: string
+}
+
+function esColumnaNota(field: string) {
+  return field !== 'Carnet' && field !== 'Nombre Completo'
+}
+
+function valorPorCampo(fila: ReporteCalificacionesFila, field: string): Celda {
+  if (field === 'Carnet') {
+    return valorCelda(fila.Carnet, 'texto')
+  }
+  if (field === 'Nombre Completo') {
+    return valorCelda(fila['Nombre Completo'], 'texto')
+  }
+  if (field === 'AcumuladoTotal') {
+    return valorCelda(fila.AcumuladoTotal, 'numero')
+  }
+  return valorCelda(fila[field], 'auto')
+}
+
 export async function exportarCalificacionesExcel(
   filas: ReporteCalificacionesFila[],
   curso?: Pick<CursoOfertadoResumen, 'asignatura' | 'carrera' | 'grupo' | 'docente'>,
+  columnas?: ColumnaCalificacionExportar[],
 ) {
   const ExcelJS = (await import('exceljs')).default
-  const evaluaciones = clavesEvaluacion(filas)
-  const encabezados = ['Carnet', 'Nombre Completo', ...evaluaciones, 'Acumulado']
+  const visibles =
+    columnas && columnas.length > 0
+      ? columnas
+      : [
+          { field: 'Carnet', headerName: 'Carnet' },
+          { field: 'Nombre Completo', headerName: 'Nombre Completo' },
+          ...clavesEvaluacion(filas).map((field) => ({ field, headerName: field })),
+          { field: 'AcumuladoTotal', headerName: 'Acumulado' },
+        ]
+  const encabezados = visibles.map((columna) => columna.headerName)
   const totalColumnas = encabezados.length
-  const ultimaColumna = letraColumna(totalColumnas)
   const columnasTitulo = Math.max(totalColumnas, 10)
+  const indicesNota = visibles
+    .map((columna, indice) => (esColumnaNota(columna.field) ? indice : -1))
+    .filter((indice) => indice >= 0)
 
-  const cuerpo = filas.map((fila) => [
-    valorCelda(fila.Carnet, 'texto'),
-    valorCelda(fila['Nombre Completo'], 'texto'),
-    ...evaluaciones.map((clave) => valorCelda(fila[clave], 'auto')),
-    valorCelda(fila.AcumuladoTotal, 'numero'),
-  ])
+  const cuerpo = filas.map((fila) => visibles.map((columna) => valorPorCampo(fila, columna.field)))
 
   const libro = new ExcelJS.Workbook()
   libro.creator = 'Gestión Académica'
@@ -152,28 +180,42 @@ export async function exportarCalificacionesExcel(
     columns: encabezados.map((nombre) => ({ name: nombre, filterButton: true })),
     rows: cuerpo,
   })
-  hoja.getRow(FILA_TABLA).height = evaluaciones.length > 0 ? 79 : 18
+  const hayNotas = visibles.some((columna) => esColumnaNota(columna.field))
+  hoja.getRow(FILA_TABLA).height = hayNotas ? 79 : 18
 
   const filaEncabezado = hoja.getRow(FILA_TABLA)
   filaEncabezado.eachCell((celda, colNumber) => {
-    const esEvaluacion = colNumber > 2 && colNumber < totalColumnas
+    const campo = visibles[colNumber - 1]?.field ?? ''
     celda.alignment = {
       horizontal: 'center',
       vertical: 'middle',
-      wrapText: esEvaluacion,
+      wrapText: esColumnaNota(campo),
     }
   })
 
-  hoja.getColumn(1).width = 11
-  hoja.getColumn(2).width = anchoNombre(cuerpo)
-  evaluaciones.forEach((encabezado, indice) => {
-    hoja.getColumn(3 + indice).width = anchoEvaluacion(encabezado)
+  visibles.forEach((columna, indice) => {
+    if (columna.field === 'Carnet') {
+      hoja.getColumn(indice + 1).width = 11
+      return
+    }
+    if (columna.field === 'Nombre Completo') {
+      hoja.getColumn(indice + 1).width = anchoNombre(cuerpo, indice)
+      return
+    }
+    if (columna.field === 'AcumuladoTotal') {
+      hoja.getColumn(indice + 1).width = 13
+      return
+    }
+    hoja.getColumn(indice + 1).width = anchoEvaluacion(columna.headerName)
   })
-  hoja.getColumn(totalColumnas).width = 13
 
-  if (cuerpo.length > 0 && totalColumnas > 2) {
+  if (cuerpo.length > 0 && indicesNota.length > 0) {
+    const rangos = indicesNota.map((indice) => {
+      const letra = letraColumna(indice + 1)
+      return `${letra}${FILA_TABLA + 1}:${letra}${ultimaFila}`
+    })
     hoja.addConditionalFormatting({
-      ref: `C${FILA_TABLA + 1}:${ultimaColumna}${ultimaFila}`,
+      ref: rangos.join(' '),
       rules: [
         {
           type: 'cellIs',
