@@ -214,6 +214,8 @@ flowchart TD
 | Asistencia por sesión | `/cursos/:cursoId/reportes/asistencia-sesion` |
 | Asistencia semanal | `/cursos/:cursoId/reportes/asistencia-semanal` |
 | Calificaciones (reporte) | `/cursos/:cursoId/reportes/calificaciones` |
+| Acumulado de notas | `/cursos/:cursoId/reportes/acumulado-notas` |
+| Evaluaciones del semestre | `/cursos/:cursoId/reportes/evaluaciones-semestre` |
 | Situación académica | `/cursos/:cursoId/reportes/situacion-academica` |
 | Gestión de estudiantes | `/estudiantes` |
 | Ficha del estudiante | `/estudiantes/:estudianteId` |
@@ -251,6 +253,7 @@ Cada pantalla consume recursos de la API. Swagger sigue siendo la fuente del con
 | Reportes | asistencia por sesión | `GET .../reportes/asistencia-sesion` |
 | Reportes | asistencia semanal | `GET .../reportes/asistencia-semanal` |
 | Reportes | matriz de calificaciones | `GET .../reportes/calificaciones` |
+| Reportes | evaluaciones del semestre | `GET .../parciales` y `GET /api/parciales/{id}/evaluaciones` |
 | Reportes | situación académica | `GET .../reportes/situacion-academica` |
 | Estudiantes | listar | `GET /api/estudiantes?page=&pageSize=&q=` |
 | Estudiantes | crear | `POST /api/estudiantes` |
@@ -471,7 +474,7 @@ Alineadas con el README de la API. El cliente no recalcula porcentajes ni el res
 | Estudiantes (gestión) | Cerrado | Paginación y `q` **server-side** |
 | Estudiantes del curso | Cerrado | Solo consulta |
 | Evaluaciones y notas | Cerrado | Parciales, evaluaciones; calificar: búsqueda y paginación local |
-| Reportes | Cerrado | Cinco reportes; calificaciones: matriz + `Paginacion` + filtro de retirados en UI |
+| Reportes | Cerrado | Incluye evaluaciones del semestre por parcial, con puntaje y obligatorias. Calificaciones: matriz + `Paginacion` + filtro de retirados en UI |
 | Catálogos académicos | Cerrado | Estructura + oferta; filtros locales |
 | Autenticación | Pendiente | La API tampoco la tiene |
 | Offline de negocio | Pendiente | PWA cachea estáticos, no listados |

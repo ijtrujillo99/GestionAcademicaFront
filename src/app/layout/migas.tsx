@@ -74,6 +74,7 @@ function migasDeRuta(pathname: string, etiquetas: EtiquetasMiga): Miga[] {
         'asistencia-sesion': 'Asistencia por sesión',
         'asistencia-semanal': 'Asistencia semanal',
         calificaciones: 'Calificaciones',
+        'evaluaciones-semestre': 'Evaluaciones del semestre',
         'acumulado-notas': 'Acumulado de notas',
         'situacion-academica': 'Situación académica',
       }

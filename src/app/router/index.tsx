@@ -30,6 +30,7 @@ import { ReporteAsistenciaSemanalPage } from '@/features/reportes/pages/ReporteA
 import { ReporteAsistenciaSesionPage } from '@/features/reportes/pages/ReporteAsistenciaSesionPage'
 import { ReporteAcumuladoNotasPage } from '@/features/reportes/pages/ReporteAcumuladoNotasPage'
 import { ReporteCalificacionesPage } from '@/features/reportes/pages/ReporteCalificacionesPage'
+import { ReporteEvaluacionesSemestrePage } from '@/features/reportes/pages/ReporteEvaluacionesSemestrePage'
 import { ReporteSituacionAcademicaPage } from '@/features/reportes/pages/ReporteSituacionAcademicaPage'
 
 export const router = createBrowserRouter([
@@ -55,6 +56,7 @@ export const router = createBrowserRouter([
           { path: 'reportes/asistencia-sesion', element: <ReporteAsistenciaSesionPage /> },
           { path: 'reportes/asistencia-semanal', element: <ReporteAsistenciaSemanalPage /> },
           { path: 'reportes/calificaciones', element: <ReporteCalificacionesPage /> },
+          { path: 'reportes/evaluaciones-semestre', element: <ReporteEvaluacionesSemestrePage /> },
           { path: 'reportes/acumulado-notas', element: <ReporteAcumuladoNotasPage /> },
           { path: 'reportes/situacion-academica', element: <ReporteSituacionAcademicaPage /> },
         ],

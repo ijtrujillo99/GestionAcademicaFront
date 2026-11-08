@@ -1,6 +1,7 @@
+import Button from '@mui/material/Button'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { useParcialesConDetalle } from '@/features/evaluaciones/hooks/useParciales'
 import { formatearPuntaje } from '@/features/evaluaciones/utils/notas'
 import { ErrorCarga, EstadoCarga } from '@/shared/components/EstadoCarga'
@@ -23,10 +24,27 @@ export function EvaluacionesPage() {
 
   return (
     <Stack spacing={1.5}>
-      <Typography variant="h2">Evaluaciones</Typography>
-      <Typography color="text.secondary">
-        Elige un parcial para ver sus evaluaciones y cargar calificaciones.
-      </Typography>
+      <Stack
+        direction={{ xs: 'column', sm: 'row' }}
+        spacing={1.5}
+        useFlexGap
+        sx={{ justifyContent: 'space-between', alignItems: { sm: 'flex-start' } }}
+      >
+        <div>
+          <Typography variant="h2">Evaluaciones</Typography>
+          <Typography color="text.secondary">
+            Elige un parcial para ver sus evaluaciones y cargar calificaciones.
+          </Typography>
+        </div>
+        <Button
+          variant="outlined"
+          component={Link}
+          to={`/cursos/${idCurso}/reportes/evaluaciones-semestre`}
+          sx={{ flexShrink: 0 }}
+        >
+          Reporte del semestre
+        </Button>
+      </Stack>
       {ordenados.length === 0 ? (
         <Typography color="text.secondary">Este curso no tiene parciales.</Typography>
       ) : (

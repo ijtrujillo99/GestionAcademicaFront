@@ -16,11 +16,11 @@ function tabDesdeRuta(pathname: string): TabCurso {
   if (pathname.includes('/estudiantes')) {
     return 'estudiantes'
   }
-  if (pathname.includes('/evaluaciones')) {
-    return 'evaluaciones'
-  }
   if (pathname.includes('/reportes')) {
     return 'reportes'
+  }
+  if (pathname.includes('/evaluaciones')) {
+    return 'evaluaciones'
   }
   return 'resumen'
 }

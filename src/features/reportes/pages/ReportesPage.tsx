@@ -21,6 +21,11 @@ const reportes = [
     detalle: 'Promedio de asistencia por semana.',
   },
   {
+    to: 'evaluaciones-semestre',
+    titulo: 'Evaluaciones del semestre',
+    detalle: 'Parciales, puntaje de cada evaluación y cuáles son obligatorias.',
+  },
+  {
     to: 'calificaciones',
     titulo: 'Calificaciones',
     detalle: 'Matriz de evaluaciones y acumulados.',
